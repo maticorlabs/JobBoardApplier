@@ -539,6 +539,14 @@ export async function discoverFields(inFlow = false) {
       .map((el) => ({ el, t: norm(el.tagName === 'INPUT' ? el.value : el.innerText || el.textContent) || norm(el.getAttribute('aria-label')) }))
       .filter(({ el, t }) => t && APPLY_RE.test(t) && visible(el) && !el.disabled)
       .sort((a, b) => score(a.t) - score(b.t));
+    // LinkedIn in any display language: the classic "jobs-apply-button", or (2026 layout) the
+    // button with LinkedIn's own logo icon (Easy Apply). Its label is in the member's language.
+    if (!found.length && /(^|\.)linkedin\.com$/.test(location.hostname)) {
+      const li = [...document.querySelectorAll('button.jobs-apply-button, a.jobs-apply-button, button:has(svg[id^="inbug"]), a:has(svg[id^="inbug"])')].find(
+        (el) => visible(el) && !el.disabled && !el.closest('header, nav, [role="dialog"]'),
+      );
+      if (li) found.push({ el: li, t: norm(li.getAttribute('aria-label') || li.innerText) || 'Apply' });
+    }
     // "You're leaving LinkedIn / continue to the company site" dialogs after an
     // external Apply: their Continue comes first (the page's Apply is still behind them).
     for (const d of [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter(visible)) {

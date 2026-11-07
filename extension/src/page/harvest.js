@@ -73,6 +73,18 @@ export async function collectJobs(pattern, rounds = 6) {
       const title = norm((a.innerText || a.getAttribute('aria-label') || a.title || '').split('\n')[0]).slice(0, 200);
       seen.set(id, { href: a.href, id, title, text: norm(card.innerText).slice(0, 500) });
     }
+    // LinkedIn draws only the cards in view; the others carry just the job id
+    // (data-occludable-job-id; the 2026 layout: componentkey="job-card-component-ref-<id>")
+    if (/(^|\.)linkedin\.com$/.test(location.hostname)) {
+      for (const el of document.querySelectorAll('[data-occludable-job-id], [data-job-id], [componentkey^="job-card-component-ref-"]')) {
+        const id = el.getAttribute('data-occludable-job-id') || el.getAttribute('data-job-id') || (/job-card-component-ref-(\d+)/.exec(el.getAttribute('componentkey') || '') || [])[1];
+        if (!id || !/^\d{6,}$/.test(id) || seen.has(id)) continue;
+        const href = `https://www.linkedin.com/jobs/view/${id}/`;
+        if (!re.test(href)) continue;
+        const title = norm((el.querySelector('a[href*="/jobs/view/"], strong, h3') || {}).innerText || '').split('\n')[0];
+        seen.set(id, { href, id, title: title.slice(0, 200), text: norm(el.innerText).slice(0, 500) });
+      }
+    }
   };
   for (let i = 0; i < rounds; i++) {
     grab();

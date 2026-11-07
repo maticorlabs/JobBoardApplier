@@ -770,6 +770,10 @@ async function applyTo(job) {
       if (direct && offBoard(job.link.url, direct)) return queueExternal(job, direct);
     }
     if (page.alreadyApplied && !job.hops && !job.submitted) return { status: 'applied', detail: 'already applied (the site says so)' };
+    if (MODE === 'boards' && round === 0) {
+      const lang = await pageLanguage(job.tabId);
+      if (lang) return { status: 'pending', kind: 'language', detail: lang };
+    }
     // The form lives in an embedded frame (Greenhouse, Lever, iCIMS on a company page):
     // open it as the page itself, where real clicks can reach its lists.
     if (page.fields.length && page.best.frameId !== 0 && !job.frameHop) {
@@ -1110,6 +1114,8 @@ async function pageStart(tab, limit, pattern = null) {
   const name = boardForUrl(tab.url);
   const board = name ? BOARDS[name] : pattern ? { label: 'This site', link: pattern, job: (m, href) => href.split('#')[0] } : null;
   if (!board?.link) throw new Error('No job list this extension knows on this page.');
+  const lang = await pageLanguage(tab.id);
+  if (lang) throw new Error(lang);
   page = { running: true, tabId: tab.id, name: name || 'page', board: board.label, limit: Number(limit) || 0, applied: 0, queued: 0, pending: 0, skipped: 0, current: null, message: '' };
   runPage(board).catch(async (e) => {
     console.warn('page run failed', e);
@@ -1184,6 +1190,26 @@ async function runPage(board) {
   } finally {
     clearInterval(keep);
   }
+}
+
+const LANGUAGE_HELP = {
+  linkedin: 'LinkedIn: Me → Settings & Privacy → Account preferences → Display → Language → English',
+  glassdoor: 'Glassdoor: the country / language menu at the bottom of the page',
+  indeed: 'Indeed: the language link at the bottom of the page',
+  naukri: 'Naukri: shown in English by default',
+};
+
+/**
+ * A job portal shown in another language: the applier finds Next / Submit and
+ * the "application sent" message by their English words, so it would stop
+ * halfway or not see that it applied. Returns why it will not run, or null.
+ */
+async function pageLanguage(tabId) {
+  const [{ result: lang } = {}] = await run({ tabId, frameIds: [0] }, () => document.documentElement.lang || '').catch(() => []);
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  const name = tab?.url ? boardForUrl(tab.url) : null;
+  if (!name || !lang || /^en\b/i.test(lang) || !LANGUAGE_HELP[name]) return null;
+  return `${BOARDS[name].label} is shown in "${lang}". The applier reads its buttons and confirmations in English: switch it to English (${LANGUAGE_HELP[name]}), reload this page, then start again.`;
 }
 
 /** Move the list tab to its next page. */

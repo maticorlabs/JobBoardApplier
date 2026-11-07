@@ -288,7 +288,7 @@ export function submitOutcome(before, after, kind = 'submit') {
 export const BREAKER_FAILS = 3;
 export const BREAKER_PAUSE_MS = 30 * 60 * 1000;
 /** Blockers that repeat for every job of a platform until the person acts (sign in, wait). */
-export const SITEWIDE_BLOCKERS = ['login_required', 'account_required', 'rate_limited', 'access_denied', 'captcha'];
+export const SITEWIDE_BLOCKERS = ['login_required', 'account_required', 'rate_limited', 'access_denied', 'captcha', 'language'];
 
 /** Circuit breaker: 3 site-wide blockers in a row pause a platform for 30 minutes; a success resets it. */
 export function recordOutcome(state, platform, ok, now) {
