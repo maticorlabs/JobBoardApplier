@@ -114,6 +114,8 @@ export function createApi(settings, fetchImpl = fetch, timeoutMs = 90_000) {
     upsert: (items) => links('/v1/links', { method: 'POST', body: { links: items } }),
     /** Links by status (newest first). */
     list: (status, limit = 500) => links(`/v1/links?status=${encodeURIComponent(status)}&limit=${limit}`),
+    /** Record an outcome without a claim (the page run). */
+    setStatus: (id, status, reason) => links(`/v1/links/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status, status_reason: reason || null } }),
     /** Put a job back in the queue. */
     requeue: (id, reason) => links(`/v1/links/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status: 'new', status_reason: reason || 'retry' } }),
     /**

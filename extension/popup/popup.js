@@ -37,6 +37,11 @@ $('retry').onclick = () => act({ type: 'retry' }).then(() => send({ type: 'get' 
 $('fill').onclick = () => act({ type: 'fill' });
 $('heading').textContent = MODE === 'boards' ? 'Job board applier' : 'Career site applier';
 $('search').hidden = MODE !== 'boards';
+if (MODE === 'boards') {
+  // the main way in is the panel on the portal itself
+  $('start').textContent = 'Apply to queued jobs';
+  $('hint').textContent = 'Open LinkedIn, Naukri, Glassdoor, Indeed, Jobgether… and press "Start applying" in the panel at the bottom right.';
+}
 $('search').onclick = () => act({ type: 'search' });
 $('options').onclick = (e) => {
   e.preventDefault();

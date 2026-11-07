@@ -4,15 +4,62 @@
   "description": "Searches LinkedIn, Indeed, Glassdoor, Wellfound and remote job boards in your signed-in browser, applies inside the portal (Easy Apply and the like), and sends jobs that apply on the employer's site to your EmailHelper job-links queue for the Career Site Applier.",
   "version": "3.0.0",
   "minimum_chrome_version": "120",
-  "permissions": ["storage", "tabs", "scripting", "debugger"],
-  "host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_title": "Job board applier", "default_popup": "popup/popup.html" },
-  "options_ui": { "page": "options/options.html", "open_in_tab": true },
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "debugger"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Job board applier",
+    "default_popup": "popup/popup.html"
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
   "commands": {
     "fill-page": {
-      "suggested_key": { "default": "Alt+Shift+B" },
+      "suggested_key": {
+        "default": "Alt+Shift+B"
+      },
       "description": "Fill the application form on this page (no submit)"
     }
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.linkedin.com/*",
+        "*://*.naukri.com/*",
+        "*://*.glassdoor.com/*",
+        "*://*.glassdoor.co.in/*",
+        "*://*.glassdoor.co.uk/*",
+        "*://*.glassdoor.ca/*",
+        "*://*.glassdoor.com.au/*",
+        "*://*.indeed.com/*",
+        "*://*.wellfound.com/*",
+        "*://*.jobgether.com/*",
+        "*://*.remotely.jobs/*",
+        "*://*.remotejobsglobal.com/*",
+        "*://*.arc.dev/*",
+        "*://*.ycombinator.com/*",
+        "*://*.himalayas.app/*",
+        "*://*.remoteok.com/*",
+        "*://*.remoteok.io/*",
+        "*://*.remotive.com/*",
+        "*://*.weworkremotely.com/*"
+      ],
+      "js": [
+        "widget.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

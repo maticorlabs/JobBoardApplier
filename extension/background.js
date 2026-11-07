@@ -46,8 +46,8 @@ import { answerChat, readChat } from './src/page/chat.js';
 import { openOptions, pointOf, pointOfSubmit, selectText } from './src/page/point.js';
 import { accountPoint, clickAccountButton, fillAccount, readAccountPage } from './src/page/account.js';
 import { MODE } from './src/mode.js';
-import { BOARDS, itemsFrom, keywordList } from './src/boards.js';
-import { collectJobs, listingApplyLink } from './src/page/harvest.js';
+import { BOARDS, boardForUrl, itemsFrom, keywordList, nextListUrl } from './src/boards.js';
+import { collectJobs, goNextPage, listingApplyLink } from './src/page/harvest.js';
 
 const MAX_ROUNDS = 30; // page visits per job (hops + steps + fixes)
 const MAX_HOPS = 3; // "Apply" buttons followed to reach the form
@@ -886,7 +886,7 @@ async function press(job, frameId, btn) {
 }
 
 /** Run one job end to end and record the outcome. */
-async function runJob(link, runCtx) {
+async function runJob(link, runCtx, { direct = false } = {}) {
   const s = await settings();
   const job = {
     link,
@@ -926,7 +926,8 @@ async function runJob(link, runCtx) {
   const reason = res.status === 'pending' ? pendingReason(res.kind, res.detail) : res.detail || null;
   const apiStatus = res.status === 'pending' ? 'failed' : res.status;
   try {
-    await (await api()).result(link.id, await clientId(), apiStatus, reason);
+    if (direct) await (await api()).setStatus(link.id, apiStatus, reason);
+    else await (await api()).result(link.id, await clientId(), apiStatus, reason);
   } catch (e) {
     // 404: the link is gone; 409: the lease expired or the job is already closed.
     if (!(e instanceof ApiError && (e.status === 404 || e.status === 409))) throw e;
@@ -1068,6 +1069,139 @@ async function countApplied(platform) {
   await chrome.storage.local.set({ daily: { day, counts } });
 }
 
+// ---- the panel on a portal page (job-board extension) ----
+// "Apply to N jobs": the jobs listed on the page the person is looking at
+// (recommendations, a search, a saved search), one by one, page after page.
+// Each job goes through job-links (added if new) so it is tracked like any other.
+
+let page = { running: false };
+const listCounts = new Map(); // tabId → { at, count }
+
+async function setPage(patch) {
+  page = { ...page, ...patch };
+}
+
+async function listedJobs(tabId, board, rounds = 0) {
+  const [{ result } = {}] = await run({ tabId, frameIds: [0] }, collectJobs, [board.link, rounds]).catch(() => []);
+  return result || null;
+}
+
+/** For the panel: the board of this tab, how many jobs it lists, and the run's progress. */
+async function pageState(tab) {
+  const name = tab?.url ? boardForUrl(tab.url) : null;
+  const board = name ? BOARDS[name] : null;
+  let count = null;
+  if (board?.link && !page.running) {
+    const c = listCounts.get(tab.id);
+    if (c && Date.now() - c.at < 8000) count = c.count;
+    else {
+      const r = await listedJobs(tab.id, board);
+      count = r ? r.jobs.length : null;
+      listCounts.set(tab.id, { at: Date.now(), count });
+    }
+  }
+  const st = await getState();
+  return { board: board ? board.label : page.running ? page.board : null, count, page: { ...page, status: st.current?.status || '' } };
+}
+
+async function pageStart(tab, limit, pattern = null) {
+  if (page.running) throw new Error('Already applying.');
+  if (looping) throw new Error('The queue run is going: pause it in the popup first.');
+  const name = boardForUrl(tab.url);
+  const board = name ? BOARDS[name] : pattern ? { label: 'This site', link: pattern, job: (m, href) => href.split('#')[0] } : null;
+  if (!board?.link) throw new Error('No job list this extension knows on this page.');
+  page = { running: true, tabId: tab.id, name: name || 'page', board: board.label, limit: Number(limit) || 0, applied: 0, queued: 0, pending: 0, skipped: 0, current: null, message: '' };
+  runPage(board).catch(async (e) => {
+    console.warn('page run failed', e);
+    await setPage({ message: `Stopped: ${e.message}` });
+  }).finally(() => setPage({ running: false, current: null }));
+}
+
+async function runPage(board) {
+  const keep = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+  try {
+    const listTab = await chrome.tabs.get(page.tabId);
+    const runCtx = { profile: null, windowId: listTab.windowId };
+    const seen = new Set();
+    const services = await api();
+    let stale = 0;
+    while (page.running && (!page.limit || page.applied < page.limit)) {
+      // the list must be on screen for lazy lists to draw their cards
+      await chrome.tabs.update(page.tabId, { active: true }).catch(() => {});
+      await sleep(800);
+      const listed = await listedJobs(page.tabId, board, 4);
+      if (!listed) {
+        await setPage({ message: 'The job list tab was closed.' });
+        break;
+      }
+      if (listed.signedOut) {
+        await setPage({ message: `Sign in to ${page.board} in this browser, then start again.` });
+        break;
+      }
+      const items = itemsFrom(board, page.name, 'panel', listed.jobs).filter((i) => !seen.has(i.url));
+      items.forEach((i) => seen.add(i.url));
+      if (!items.length) {
+        if (++stale > 1 || !(await nextPage(board))) {
+          if (!page.message) await setPage({ message: `No more jobs on this list. Applied to ${page.applied}.` });
+          break;
+        }
+        continue;
+      }
+      stale = 0;
+      const s = await settings();
+      for (const item of items) {
+        if (!page.running || (page.limit && page.applied >= page.limit)) break;
+        // into job-links only when it is this job's turn: jobs past the limit stay out of the queue
+        let link;
+        try {
+          link = (await services.upsert([{ ...item, source_detail: `panel on ${page.board}`, ...(s.person ? { person_id: s.person } : {}) }])).results?.[0]?.link;
+        } catch (e) {
+          await setPage({ message: `job-links: ${e.message}` });
+          page.running = false;
+          break;
+        }
+        if (!link) continue;
+        // done before (or left pending: Retry pending in the popup puts those back)
+        if (link.status !== 'new') {
+          await setPage({ skipped: page.skipped + 1 });
+          continue;
+        }
+        await setPage({ current: link.title || link.url });
+        const res = await runJob(link, runCtx, { direct: true });
+        if (res.status === 'applied') await setPage({ applied: page.applied + 1 });
+        else if (res.kind === 'external') await setPage({ queued: page.queued + 1 });
+        else if (res.status === 'pending') await setPage({ pending: page.pending + 1 });
+        else await setPage({ skipped: page.skipped + 1 });
+        if (res.status === 'pending' && SITEWIDE_BLOCKERS.includes(res.kind)) {
+          await setPage({ message: `${page.board}: ${res.kind.replace(/_/g, ' ')}. Stopped.` });
+          page.running = false;
+          break;
+        }
+        await sleep(s.pauseBetweenJobsSecs * 1000);
+      }
+    }
+    if (page.limit && page.applied >= page.limit) await setPage({ message: `Done: applied to ${page.applied} jobs.` });
+  } finally {
+    clearInterval(keep);
+  }
+}
+
+/** Move the list tab to its next page. */
+async function nextPage(board) {
+  const tab = await chrome.tabs.get(page.tabId).catch(() => null);
+  if (!tab) return false;
+  const url = nextListUrl(page.name, tab.url);
+  if (url) {
+    await chrome.tabs.update(page.tabId, { url });
+    await waitComplete(page.tabId);
+    await sleep(1500);
+    return true;
+  }
+  const [{ result: pressed } = {}] = await run({ tabId: page.tabId, frameIds: [0] }, goNextPage).catch(() => []);
+  if (pressed) await settle(page.tabId, 3000);
+  return !!pressed;
+}
+
 // ---- the queue ----
 
 let looping = false;
@@ -1165,8 +1299,23 @@ async function fillOnly(tabId) {
 
 // ---- messages ----
 
-async function handle(msg) {
+async function handle(msg, sender = {}) {
   switch (msg.type) {
+    case 'pageState':
+      return pageState(sender.tab || (msg.tabId != null ? await chrome.tabs.get(msg.tabId) : null));
+    case 'pageStart': {
+      const tab = sender.tab || (await chrome.tabs.get(msg.tabId));
+      try {
+        await pageStart(tab, msg.limit, msg.pattern || null);
+      } catch (e) {
+        return { ...(await pageState(tab)), error: e.message };
+      }
+      return pageState(tab);
+    }
+    case 'pageStop':
+      page.running = false;
+      await setPage({ message: 'Stopping after the current job.' });
+      return pageState(sender.tab);
     case 'get': {
       let stats = null;
       try {
@@ -1207,7 +1356,7 @@ async function handle(msg) {
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg?.type === 'state') return false;
-  handle(msg).then(reply, (e) => reply({ error: e?.message }));
+  handle(msg, _sender).then(reply, (e) => reply({ error: e?.message }));
   return true;
 });
 

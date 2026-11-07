@@ -22,6 +22,23 @@ its own:
    Applier** (`../JobApplier`) picks it up, and this job is recorded as
    `skipped: external`.
 
+## Use it on the portal
+
+Open LinkedIn, Naukri, Glassdoor, Indeed, Wellfound, Jobgether or one of the
+remote boards, signed in, on any page that lists jobs: your recommended
+jobs, a search, a saved search. A panel appears in the bottom-right corner:
+
+**Apply to [25] jobs** (or *no limit*) → **Start applying**. It applies to
+the jobs on that list one by one (each in a new tab, closed when done),
+moves to the next page of the list, and stops at your number or at the end
+of the list. The panel shows applied / sent to employer site / pending /
+skipped and the job it is on; **Stop** finishes the current job and stops.
+Jobs already applied to, or left pending before, are skipped. Each job is
+recorded in job-links like every other.
+
+The popup's **Apply to queued jobs** and **Search now** work the queue and the
+keyword search below, without the panel.
+
 It never signs in or creates accounts: sign in to the portals yourself, in
 the same Chrome. A portal you are not signed in to is reported ("sign in to
 it in this Chrome") and its jobs end `pending: login_required`; sign in and

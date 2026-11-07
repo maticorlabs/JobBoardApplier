@@ -105,10 +105,11 @@ export const BOARDS = {
     pages: 1,
     filter: true,
   },
-  remoteok: { label: 'RemoteOK', kind: 'feed', fetch: (k, s, cache) => remoteok(k, cache) },
-  remotive: { label: 'Remotive', kind: 'feed', fetch: (k, s, cache) => remotive(k, cache) },
-  himalayas: { label: 'Himalayas', kind: 'feed', fetch: (k) => himalayas(k) },
-  weworkremotely: { label: 'We Work Remotely', kind: 'feed', fetch: (k, s, cache) => wwr(k, cache) },
+  // feeds for searching; `link` / `job` for the panel on their own pages
+  remoteok: { label: 'RemoteOK', kind: 'feed', fetch: (k, s, cache) => remoteok(k, cache), link: 'remoteok\\.(?:com|io)/remote-jobs/(?:[a-z0-9-]+-)?(\\d{5,})', job: (m, href) => href.split('?')[0] },
+  remotive: { label: 'Remotive', kind: 'feed', fetch: (k, s, cache) => remotive(k, cache), link: 'remotive\\.(?:com|io)/remote-jobs/[a-z0-9-]+/[a-z0-9-]+-(\\d+)', job: (m, href) => href.split('?')[0] },
+  himalayas: { label: 'Himalayas', kind: 'feed', fetch: (k) => himalayas(k), link: 'himalayas\\.app/companies/[^/]+/jobs/([^/?#]+)', job: (m, href) => href.split('?')[0] },
+  weworkremotely: { label: 'We Work Remotely', kind: 'feed', fetch: (k, s, cache) => wwr(k, cache), link: 'weworkremotely\\.com/remote-jobs/(?!search|new)([a-z0-9-]+)', job: (m, href) => href.split('?')[0] },
   hn: { label: 'Hacker News: Who is hiring', kind: 'feed', fetch: (k) => hnHiring(k) },
 };
 
@@ -193,6 +194,49 @@ async function hnHiring(k) {
     out.push(item(url, k, 'hn', { title: (parts[1] || first).slice(0, 200), company: parts[0]?.slice(0, 120) || undefined, description: first.slice(0, 1000), posted_at: h.created_at }));
   }
   return out;
+}
+
+const HOSTS = [
+  [/(^|\.)linkedin\.com$/, 'linkedin'],
+  [/(^|\.)naukri\.com$/, 'naukri'],
+  [/(^|\.)glassdoor\.[a-z.]+$/, 'glassdoor'],
+  [/(^|\.)indeed\.[a-z.]+$/, 'indeed'],
+  [/(^|\.)wellfound\.com$/, 'wellfound'],
+  [/(^|\.)jobgether\.com$/, 'jobgether'],
+  [/(^|\.)remotely\.jobs$/, 'remotelyjobs'],
+  [/(^|\.)remotejobsglobal\.com$/, 'remotejobsglobal'],
+  [/(^|\.)arc\.dev$/, 'arc'],
+  [/(^|\.)ycombinator\.com$/, 'yc'],
+  [/(^|\.)himalayas\.app$/, 'himalayas'],
+  [/(^|\.)remoteok\.(com|io)$/, 'remoteok'],
+  [/(^|\.)remotive\.(com|io)$/, 'remotive'],
+  [/(^|\.)weworkremotely\.com$/, 'weworkremotely'],
+];
+
+/** The board a page belongs to (its name in BOARDS), or null. */
+export function boardForUrl(url) {
+  let h = '';
+  try {
+    h = new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  return (HOSTS.find(([re]) => re.test(h)) || [])[1] || null;
+}
+
+/** The next page of a portal's result list by URL (LinkedIn, Indeed), or null: then the page's own "Next". */
+export function nextListUrl(name, url) {
+  const step = { linkedin: 25, indeed: 10 }[name];
+  if (!step) return null;
+  try {
+    const u = new URL(url);
+    if (name === 'linkedin' && !/^\/jobs\/(search|collections)/.test(u.pathname)) return null;
+    if (name === 'indeed' && !/^\/(jobs|q-)/.test(u.pathname)) return null;
+    u.searchParams.set('start', String(Number(u.searchParams.get('start') || 0) + step));
+    return u.href;
+  } catch {
+    return null;
+  }
 }
 
 /** Boards offered in Settings, in display order. */

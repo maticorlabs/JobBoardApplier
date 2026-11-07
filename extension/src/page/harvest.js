@@ -36,6 +36,23 @@ export function listingApplyLink() {
   return a ? ext(a.href) : null;
 }
 
+/** Press the result list's "Next" page control. Returns true when one was pressed. */
+export function goNextPage() {
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const vis = (el) => el.getClientRects().length > 0 && !el.disabled && el.getAttribute('aria-disabled') !== 'true';
+  const cands = [
+    ...document.querySelectorAll('a[rel="next"], [aria-label*="next page" i], [aria-label="Next" i], [data-test*="pagination-next" i], [data-testid*="pagination-next" i], [class*="pagination" i] a, [class*="pagination" i] button, nav a, nav button'),
+  ].filter(vis);
+  const next =
+    cands.find((el) => el.getAttribute('rel') === 'next') ||
+    cands.find((el) => /next page|^next$/i.test(norm(el.getAttribute('aria-label')))) ||
+    cands.find((el) => /^(next|next page|›|»|>)$/i.test(norm(el.innerText)));
+  if (!next) return false;
+  next.scrollIntoView({ block: 'center' });
+  next.click();
+  return true;
+}
+
 /**
  * Links whose URL matches `pattern` (a RegExp source; group 1, when present,
  * is the job id used to drop duplicates), with the card's title and text.
