@@ -1,0 +1,10 @@
+{
+  "name": "job-board-applier",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "sync:check": "node scripts/sync.mjs --check",
+    "e2e": "node ../JobApplier/e2e/run.mjs --ext ./extension"
+  }
+}

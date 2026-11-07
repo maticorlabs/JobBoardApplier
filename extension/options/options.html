@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Job applier settings</title>
+    <link rel="stylesheet" href="../shared.css">
+    <style>
+      body { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+      section { margin-bottom: 28px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+      @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+      label { display: block; margin: 12px 0 4px; font-weight: 600; }
+      input, select, textarea { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid var(--border); border-radius: 4px; background: var(--field); color: var(--fg); }
+      textarea { min-height: 220px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+      small { color: var(--muted); }
+      label.check { display: flex; gap: 8px; align-items: center; }
+      label.check input { width: auto; }
+      .row { display: flex; gap: 8px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { text-align: left; border-bottom: 1px solid var(--border); padding: 4px 6px; vertical-align: top; }
+      td.wrap { word-break: break-word; }
+    </style>
+    <script type="module" src="options.js"></script>
+  </head>
+  <body>
+    <h1 id="heading">Job applier</h1>
+    <form id="form">
+      <section>
+        <h2>Connections</h2>
+        <div class="grid">
+          <div><label for="apiToken">API token</label><input id="apiToken" type="password" autocomplete="off">
+            <small>EH_API_TOKEN (agent and knowledge service).</small></div>
+          <div><label for="linksToken">Job-links token</label><input id="linksToken" type="password" autocomplete="off">
+            <small>JOB_LINKS_TOKEN.</small></div>
+          <div><label for="knowledgeToken">Knowledge service token</label><input id="knowledgeToken" type="password" autocomplete="off" placeholder="same as the API token"></div>
+          <div><label for="person">Person</label><input id="person" placeholder="any"></div>
+          <div><label for="agentUrl">Agent URL</label><input id="agentUrl"></div>
+          <div><label for="linksUrl">Job-links URL</label><input id="linksUrl"></div>
+          <div><label for="knowledgeUrl">Knowledge service URL</label><input id="knowledgeUrl"></div>
+          <div><label for="platforms">Platforms</label><input id="platforms" placeholder="any, e.g. greenhouse, lever, linkedin"></div>
+          <div><label for="maxAgeHours">Max job age (hours)</label><input id="maxAgeHours" type="number" min="0"><small>0 = every job in the queue.</small></div>
+        </div>
+      </section>
+
+      <section data-mode="boards">
+        <h2>Search</h2>
+        <small>Searches the portals below in your signed-in browser for these keywords, adds new jobs to the queue, and applies to them inside the portal (Easy Apply and the like). Jobs that apply on the employer's own site go to the queue for the career-site extension. LinkedIn, Indeed, Glassdoor and Wellfound forbid automated applying in their terms; accounts that apply in bulk can be restricted.</small>
+        <div class="grid">
+          <div><label for="keywords">Keywords</label><input id="keywords" placeholder="e.g. Rust engineer, data engineer"></div>
+          <div><label for="searchLocation">Location</label><input id="searchLocation" placeholder="empty = Worldwide / Remote"></div>
+          <div><label for="boards">Portals</label><input id="boards" placeholder="linkedin, indeed, glassdoor, wellfound, naukri"></div>
+          <div><label for="harvestEveryHours">Search again after (hours)</label><input id="harvestEveryHours" type="number" min="1"></div>
+          <div><label for="harvestMaxPerSearch">Jobs per portal and keyword</label><input id="harvestMaxPerSearch" type="number" min="1"></div>
+          <div><label for="dailyCap">Applications per portal per day</label><input id="dailyCap" type="number" min="0"><small>0 = no cap. LinkedIn limits Easy Apply per day.</small></div>
+        </div>
+      </section>
+
+      <section data-mode="external">
+        <h2>Accounts on employer sites</h2>
+        <small>Workday, iCIMS, Taleo and many career sites need an account. With a default password set, the applier creates one with your profile e-mail (or signs in when one exists) and goes on. Sites that send a verification e-mail stay pending until you confirm it. It never uses "Continue with Google" and never solves CAPTCHAs. The same password on every site means one leak exposes all of them: use a password you use nowhere else.</small>
+        <div class="grid">
+          <div><label for="defaultPassword">Default password</label><input id="defaultPassword" type="password" autocomplete="new-password" placeholder="empty = account walls stay pending"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Autonomy</h2>
+        <label class="check" data-mode="none"><input id="jobBoards" type="checkbox"> Apply on job boards too (LinkedIn, Naukri, Glassdoor, Wellfound, Indeed)</label>
+        <label class="check"><input id="acceptConsents" type="checkbox"> Accept consents</label>
+        <small>Tick privacy-policy, terms and "the information is accurate" boxes.</small>
+        <label class="check"><input id="acceptWaivers" type="checkbox"> Accept legal waivers</label>
+        <small>Arbitration and class-action waivers. Off: such forms stay pending.</small>
+        <label class="check"><input id="closeTabs" type="checkbox"> Close each job's tab when done</label>
+        <div class="grid">
+          <div><label for="jobTimeoutSecs">Time per job (seconds)</label><input id="jobTimeoutSecs" type="number" min="60"></div>
+          <div><label for="pauseBetweenJobsSecs">Pause between jobs (seconds)</label><input id="pauseBetweenJobsSecs" type="number" min="0"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Facts it never guesses</h2>
+        <small>Empty: questions about these stay pending.</small>
+        <div class="grid">
+          <div><label for="authorizedCountries">Authorized to work in</label><input id="authorizedCountries" placeholder="e.g. India"></div>
+          <div><label for="needsSponsorship">Needs visa sponsorship</label>
+            <select id="needsSponsorship"><option value="">unset</option><option>no</option><option>yes</option></select></div>
+          <div><label for="criminalRecord">Criminal record</label>
+            <select id="criminalRecord"><option value="">unset</option><option>no</option><option>yes</option></select></div>
+          <div><label for="fullName">Full name (if the agent has none)</label><input id="fullName"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Answers used instead of guesses</h2>
+        <div class="grid">
+          <div><label for="salaryUsdYear">Expected pay in dollars, per year</label><input id="salaryUsdYear" type="number" min="0"></div>
+          <div><label for="salaryUsdHour">Expected pay in dollars, per hour</label><input id="salaryUsdHour" type="number" min="0"></div>
+          <div><label for="salaryInrLakh">Expected pay in rupees (lakh per annum)</label><input id="salaryInrLakh" type="number" min="0"></div>
+          <div><label for="expectedSalary">Fixed expected-salary answer</label><input id="expectedSalary" placeholder="empty = the three above, by the form's currency"></div>
+          <div><label for="currentSalary">Current salary (CTC)</label><input id="currentSalary" placeholder="empty: text boxes say you prefer to discuss; number boxes stay pending"></div>
+          <div><label for="noticePeriod">Notice period</label><input id="noticePeriod" placeholder="e.g. 0 days"></div>
+          <div><label for="willingToRelocate">Willing to relocate</label>
+            <select id="willingToRelocate"><option>yes</option><option>no</option></select></div>
+          <div><label for="skillYears">Years for a single skill</label><input id="skillYears" type="number" min="0"><small>Used when only total experience is known (capped at the total).</small></div>
+          <div><label for="fallbackText">Answer to open questions it cannot answer</label><input id="fallbackText"></div>
+        </div>
+      </section>
+
+      <div class="row">
+        <button class="primary" type="submit">Save</button>
+        <span id="saved" class="pill ok" hidden>saved</span>
+      </div>
+    </form>
+
+    <section>
+      <h2>Pending jobs</h2>
+      <p><small>Jobs it could not finish, with the reason. Fix the cause (sign in, set a fact above), then put them back.</small></p>
+      <div class="row">
+        <button id="refresh" type="button">Refresh</button>
+        <button id="retryAll" type="button">Retry all pending</button>
+        <span id="pendingCount" class="pill"></span>
+      </div>
+      <table><thead><tr><th>Job</th><th>Reason</th></tr></thead><tbody id="pendingRows"></tbody></table>
+    </section>
+
+    <section>
+      <h2>What goes wrong</h2>
+      <p><small>From the history: why jobs were left pending, and where. Fix the top ones first (sign in, set a fact, or report the site).</small></p>
+      <p id="rate"></p>
+      <table><thead><tr><th>Reason</th><th>Jobs</th><th>Sites</th></tr></thead><tbody id="insightRows"></tbody></table>
+    </section>
+
+    <section data-mode="external">
+      <h2>Accounts it made</h2>
+      <p><small>Employer sites where it signed up or signed in with your e-mail and the default password.</small></p>
+      <table><thead><tr><th>Site</th><th>E-mail</th><th>State</th><th>When</th></tr></thead><tbody id="accountRows"></tbody></table>
+    </section>
+
+    <section>
+      <h2>Answer bank</h2>
+      <p><small>Every answer it made up, by question (JSON). Reused the next time the same question comes up; edit and save to correct one.</small></p>
+      <textarea id="bank" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="saveBank" type="button">Save answer bank</button>
+        <button id="exportLog" type="button">Download guess log</button>
+        <span id="bankSaved" class="pill ok" hidden>saved</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>History</h2>
+      <div class="row"><button id="exportHistory" type="button">Download history</button></div>
+      <table><thead><tr><th>When</th><th>Job</th><th>Result</th></tr></thead><tbody id="historyRows"></tbody></table>
+    </section>
+  </body>
+</html>
