@@ -146,8 +146,16 @@ export async function discoverFields(inFlow = false) {
     el.getAttribute('placeholder') ||
     el.getAttribute('name') ||
     '';
-  const optionLabel = (el) => {
-    let t = norm(fromLabels(el)) || norm(el.getAttribute('aria-label')) || fromLabelledBy(el);
+  // The question every member of a group repeats as its aria-label (LinkedIn Easy Apply
+  // radios: aria-label = the question, an empty <label>, "Yes" in a <p> beside it).
+  const sharedAria = (members) => {
+    const a = norm(members?.[0]?.getAttribute('aria-label'));
+    return a && members.length > 1 && members.every((m) => norm(m.getAttribute('aria-label')) === a) ? a : '';
+  };
+  const optionLabel = (el, members = null) => {
+    const shared = sharedAria(members);
+    const aria = norm(el.getAttribute('aria-label'));
+    let t = norm(fromLabels(el)) || (aria !== shared ? aria : '') || fromLabelledBy(el);
     if (!t && el.getAttribute('role')) t = norm(el.innerText || el.textContent);
     if (!t) {
       let n = el.nextSibling;
@@ -160,9 +168,22 @@ export async function discoverFields(inFlow = false) {
         n = n.nextSibling;
       }
     }
-    return cleanLabel(t || el.value || '');
+    // the option's text in the next box after a wrapper that holds only this control
+    for (let node = el, i = 0; !t && i < 3 && node.parentElement; i++) {
+      node = node.parentElement;
+      if (node.querySelectorAll('input, select, textarea, [role="radio"], [role="checkbox"]').length > 1) break;
+      const sib = node.nextElementSibling;
+      if (sib && !hasControl(sib)) t = textOf(sib);
+    }
+    return cleanLabel(t || (el.value && el.value !== 'on' ? el.value : ''));
   };
   const groupLabel = (members, container) => {
+    const shared = sharedAria(members);
+    if (shared) {
+      // keep a "*" that marks the question required in the text above the group
+      const above = precedingText(members[0].closest('fieldset, [role="radiogroup"], [role="group"]') || members[0], container);
+      return above && norm(above).startsWith(shared) ? above : shared;
+    }
     const fs = members[0].closest('fieldset');
     if (fs && members.every((m) => fs.contains(m))) {
       const lg = fs.querySelector(':scope > legend');
@@ -292,7 +313,7 @@ export async function discoverFields(inFlow = false) {
         seenGroups.add(groupKey);
         const raw = groupLabel(members, container);
         const id = assignId(el.name);
-        const opts = members.map((m, i) => ({ label: optionLabel(m), value: m.value, index: i }));
+        const opts = members.map((m, i) => ({ label: optionLabel(m, members), value: m.value, index: i }));
         members.forEach((m, i) => mark(m, id, i));
         const grp = members[0].closest('[role="radiogroup"],[role="group"],fieldset');
         fields.push({
@@ -355,7 +376,7 @@ export async function discoverFields(inFlow = false) {
       if (!members.length) continue;
       const raw = grp.getAttribute('aria-label') || fromLabelledBy(grp) || precedingText(grp, container);
       const id = assignId(grp.id || 'radiogroup');
-      const opts = members.map((m, i) => ({ label: optionLabel(m), value: optionLabel(m), index: i }));
+      const opts = members.map((m, i) => ({ label: optionLabel(m, members), value: optionLabel(m, members), index: i }));
       members.forEach((m, i) => mark(m, id, i));
       fields.push({
         id,
@@ -542,7 +563,7 @@ export async function discoverFields(inFlow = false) {
     // LinkedIn in any display language: the classic "jobs-apply-button", or (2026 layout) the
     // button with LinkedIn's own logo icon (Easy Apply). Its label is in the member's language.
     if (!found.length && /(^|\.)linkedin\.com$/.test(location.hostname)) {
-      const li = [...document.querySelectorAll('button.jobs-apply-button, a.jobs-apply-button, button:has(svg[id^="inbug"]), a:has(svg[id^="inbug"])')].find(
+      const li = [...document.querySelectorAll('button.jobs-apply-button, a.jobs-apply-button, button:has(svg[id^="inbug"])')].find(
         (el) => visible(el) && !el.disabled && !el.closest('header, nav, [role="dialog"]'),
       );
       if (li) found.push({ el: li, t: norm(li.getAttribute('aria-label') || li.innerText) || 'Apply' });

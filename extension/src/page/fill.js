@@ -233,6 +233,24 @@ export function readOutcome() {
     if (t && t.length > 1 && !errors.includes(t)) errors.push(t);
     if (errors.length >= 10) break;
   }
+  // Errors drawn as plain text under the field (LinkedIn Easy Apply: a bare <p>
+  // "This field is required"): found by their words, tied to the field next to them.
+  const ERR_TEXT_RE = /^(this field is required|this is required|please (enter|select|choose|make|provide|answer|fill)\b|enter a (valid|whole|decimal|number)|(a )?valid .{1,40} is required|must be (a|an|at least|between|less|more)\b)/i;
+  for (const el of document.querySelectorAll('p, span, small, li, div')) {
+    if (errors.length >= 10) break;
+    if (el.childElementCount > 1 || !visible(el)) continue;
+    const t = norm(el.textContent);
+    if (!t || t.length > 120 || !ERR_TEXT_RE.test(t)) continue;
+    if (!errors.includes(t)) errors.push(t);
+    // the field it belongs to: the nearest box above it that holds a marked field
+    for (let box = el.parentElement, i = 0; box && i < 4; box = box.parentElement, i++) {
+      const f = box.querySelector('[data-eh-field]');
+      if (f) {
+        invalid.push(f.getAttribute('data-eh-field'));
+        break;
+      }
+    }
+  }
   const inputs = [
     ...document.querySelectorAll(
       'input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="search"]), select, textarea, [role="radio"], [role="checkbox"], button[aria-haspopup="listbox"], [contenteditable="true"]',
