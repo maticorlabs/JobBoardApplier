@@ -51,6 +51,8 @@ export async function discoverFields(inFlow = false) {
   const kindOf = (el) => {
     if (el.tagName === 'SELECT') return 'select';
     if (el.tagName === 'INPUT' && el.getAttribute('role') === 'combobox') return 'combobox';
+    // type-ahead boxes without the role (LinkedIn's "Location (city)": aria-autocomplete=list + a listbox of suggestions)
+    if (el.tagName === 'INPUT' && (/^(list|both)$/i.test(el.getAttribute('aria-autocomplete') || '') || /typeahead/i.test(el.getAttribute('data-testid') || ''))) return 'combobox';
     if (el.tagName === 'TEXTAREA') return 'textarea';
     if (el.tagName !== 'INPUT') return null;
     const t = (el.getAttribute('type') || 'text').toLowerCase();
@@ -344,6 +346,8 @@ export async function discoverFields(inFlow = false) {
         _multiple: false,
         _opts: [],
       };
+      // "DD/MM/YYYY" and the like tell a date box from a text box, and the format to type
+      if (el.getAttribute('placeholder')) field._placeholder = el.getAttribute('placeholder').slice(0, 60);
       if (c.kind === 'select') {
         field._multiple = !!el.multiple;
         field._opts = [...el.options]
@@ -467,6 +471,30 @@ export async function discoverFields(inFlow = false) {
         _buttons: true,
       });
     }
+    // What the page already holds (LinkedIn pre-fills e-mail, phone, name, city and
+    // answers given on earlier applications): kept as it is unless the site rejects it.
+    const PLACEHOLDER = /^(select|choose|please select|select an option|--|—)\b/i;
+    for (const f of fields) {
+      const els = [...container.querySelectorAll(`[${MARK}="${f.id}"]`)];
+      const el = els[0];
+      if (!el) continue;
+      let v = '';
+      if (f._group || f._buttons) {
+        const on = els.filter((m) => m.checked || m.getAttribute('aria-checked') === 'true' || m.getAttribute('aria-pressed') === 'true');
+        if (on.length && f.type === 'radio') v = f._opts[Number(on[0].getAttribute(OPT))]?.label || '';
+      } else if (f._listbox) {
+        const t = norm(el.tagName === 'INPUT' ? el.value : el.innerText);
+        if (t && !PLACEHOLDER.test(t) && f._opts.some((o) => o.label === t)) v = t;
+      } else if (el.tagName === 'SELECT') {
+        const o = el.selectedOptions[0];
+        if (o && el.selectedIndex > 0 && o.value !== '' && !PLACEHOLDER.test(norm(o.textContent))) v = norm(o.label || o.textContent);
+      } else if (['text', 'email', 'tel', 'url', 'number', 'date', 'textarea', 'combobox'].includes(f.type) && !f._editable) {
+        v = norm(el.value);
+      } else if (f._editable) {
+        v = norm(el.innerText);
+      }
+      if (v) f._value = v.slice(0, 300);
+    }
     return fields;
   };
 
@@ -496,7 +524,7 @@ export async function discoverFields(inFlow = false) {
     // cookie banners and preference centres are dialogs too
     if (/cookie|consent preferences|privacy preference|onetrust/i.test(`${d.id} ${d.className} ${d.getAttribute('aria-label') || ''} ${(d.innerText || '').slice(0, 300)}`)) continue;
     const fields = await collect(d);
-    if (notApplication(d, fields)) continue; // sign-in / sign-up modals
+    if (!inFlow && notApplication(d, fields)) continue; // sign-in / sign-up modals (not once inside an application)
     const appish = /apply|application|resume|question/i.test(d.innerText || '') || fields.some((f) => APP_HINT.test(f.label));
     if (fields.length && appish && (!chosen || fields.length > chosen.fields.length)) {
       chosen = { container: d, kind: 'dialog', fields, appLike: true };
@@ -564,13 +592,13 @@ export async function discoverFields(inFlow = false) {
     // button with LinkedIn's own logo icon (Easy Apply). Its label is in the member's language.
     if (!found.length && /(^|\.)linkedin\.com$/.test(location.hostname)) {
       const li = [...document.querySelectorAll('button.jobs-apply-button, a.jobs-apply-button, button:has(svg[id^="inbug"])')].find(
-        (el) => visible(el) && !el.disabled && !el.closest('header, nav, [role="dialog"]'),
+        (el) => visible(el) && !el.disabled && !el.closest('header, nav, [role="dialog"], dialog'),
       );
       if (li) found.push({ el: li, t: norm(li.getAttribute('aria-label') || li.innerText) || 'Apply' });
     }
     // "You're leaving LinkedIn / continue to the company site" dialogs after an
     // external Apply: their Continue comes first (the page's Apply is still behind them).
-    for (const d of [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter(visible)) {
+    for (const d of [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], dialog[open]')].filter(visible)) {
       if (!/leav(e|ing)|external|company('s)? (site|website)|continue to (apply|the application)|share your profile/i.test(d.innerText || '')) continue;
       const b = [...d.querySelectorAll('a, button, [role="button"]')].find(
         (x) => visible(x) && /^(continue|continue to apply|continue to (the )?(company )?(site|website)|apply|yes|ok|proceed)$/i.test(norm(x.innerText || x.getAttribute('aria-label'))),
@@ -655,8 +683,8 @@ export function markSubmitButton() {
   const visible = (el) => (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : el.getClientRects().length > 0);
   const scopes = [];
   const form = document.querySelector('[data-eh-form]');
-  if (form) scopes.push(form, form.closest('form'), form.closest('[role="dialog"]'), form.parentElement?.parentElement);
-  const dialog = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter(visible).pop();
+  if (form) scopes.push(form, form.closest('form'), form.closest('[role="dialog"], dialog'), form.parentElement?.parentElement);
+  const dialog = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], dialog[open]')].filter(visible).pop();
   if (dialog) scopes.push(dialog);
   scopes.push(document);
   const SUBMIT_RE =
@@ -664,9 +692,16 @@ export function markSubmitButton() {
   const NEXT_RE =
     /^(next|next step|next page|continue|continue to next step|save (and|&) continue|save (and|&) next|review|review application|review your application|proceed|continue application|save)$/i;
   const textOf = (b) => norm(b.tagName === 'INPUT' ? b.value : b.innerText || b.textContent) || norm(b.getAttribute('aria-label'));
+  // Outside a form or dialog, page chrome is not a form button: LinkedIn's "Save" (bookmark the job),
+  // "Apply" on the job card, notification toasts.
+  const CHROME = 'header, nav, footer, [class*="toast" i], [class*="jobs-save" i], [class*="top-card" i], [class*="job-details-jobs-unified-top-card" i], [data-view-name*="job-save" i]';
   for (const scope of scopes.filter(Boolean)) {
     const buttons = [...scope.querySelectorAll('button, input[type="submit"], [role="button"], a[role="button"]')].filter(
-      (b) => visible(b) && !b.disabled && b.getAttribute('aria-disabled') !== 'true',
+      (b) =>
+        visible(b) &&
+        !b.disabled &&
+        b.getAttribute('aria-disabled') !== 'true' &&
+        !(scope === document && (b.closest(CHROME) || /^(save|saved|apply|easy apply)\b/i.test(textOf(b)) || /\bsave\b.*\bjob\b|\bunsave\b/i.test(b.getAttribute('aria-label') || ''))),
     );
     const label = (b) => [textOf(b), norm(b.getAttribute('aria-label'))].filter(Boolean);
     const submit =

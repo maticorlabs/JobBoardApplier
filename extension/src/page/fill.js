@@ -221,8 +221,16 @@ export function readOutcome() {
   const invalid = [];
   const ERR_SEL =
     '[aria-invalid="true"], [role="alert"], .error, .field-error, .error-message, .invalid-feedback, [class*="error-text" i], [class*="errorMessage" i], [class*="error_message" i], [data-automation-id="errorMessage"], [class*="inline-feedback--error" i]';
+  // A form in a dialog (LinkedIn Easy Apply): only messages inside it count, not the page's toasts
+  // ("You've saved this job", "Job alert created") or banners behind it.
+  const DIALOG = '[role="dialog"], [aria-modal="true"], dialog';
+  const anchor = document.querySelector('[data-eh-field], [data-eh-submit]') || document.querySelector('[data-eh-form]');
+  const scope = anchor ? anchor.closest(DIALOG) : null;
+  const outside = (el) => !!scope && !scope.contains(el);
   for (const el of document.querySelectorAll(ERR_SEL)) {
-    if (!visible(el)) continue;
+    if (!visible(el) || outside(el) || el.closest('[class*="toast" i]')) continue;
+    // notices with a link or a button ("You've saved this job. See saved jobs  ✕") are not field errors
+    if (el.getAttribute('role') === 'alert' && el.querySelector('a, button') && !el.querySelector('[data-eh-field]')) continue;
     if (el.getAttribute('aria-invalid') === 'true' && el.hasAttribute('data-eh-field')) invalid.push(el.getAttribute('data-eh-field'));
     let t = ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) ? '' : norm(el.innerText || el.textContent);
     if (!t && el.getAttribute('aria-invalid') === 'true') {
@@ -233,11 +241,20 @@ export function readOutcome() {
     if (t && t.length > 1 && !errors.includes(t)) errors.push(t);
     if (errors.length >= 10) break;
   }
+  // The site refused the whole application ("We couldn't submit your application. Please try again."),
+  // often in a notice at the corner of the page: a failure, so Submit is not pressed again and again.
+  const REFUSED_RE = /\b(we )?(couldn'?t|could not|can'?t|cannot|unable to) submit\b|submission failed|something went wrong|please try again( later)?\b/i;
+  for (const el of document.querySelectorAll('[role="alert"], [role="status"], [aria-live], [class*="toast" i]')) {
+    if (!visible(el)) continue;
+    const t = norm(el.innerText || el.textContent).slice(0, 200);
+    if (t && REFUSED_RE.test(t) && !errors.includes(t)) errors.push(t);
+  }
   // Errors drawn as plain text under the field (LinkedIn Easy Apply: a bare <p>
   // "This field is required"): found by their words, tied to the field next to them.
-  const ERR_TEXT_RE = /^(this field is required|this is required|please (enter|select|choose|make|provide|answer|fill)\b|enter a (valid|whole|decimal|number)|(a )?valid .{1,40} is required|must be (a|an|at least|between|less|more)\b)/i;
+  const ERR_TEXT_RE = /^(invalid input|invalid value|invalid entry|this field is required|this is required|please (enter|select|choose|make|provide|answer|fill)\b|enter a (valid|whole|decimal|number)|(a )?valid .{1,40} is required|must be (a|an|at least|between|less|more)\b)/i;
   for (const el of document.querySelectorAll('p, span, small, li, div')) {
     if (errors.length >= 10) break;
+    if (outside(el)) continue;
     if (el.childElementCount > 1 || !visible(el)) continue;
     const t = norm(el.textContent);
     if (!t || t.length > 120 || !ERR_TEXT_RE.test(t)) continue;

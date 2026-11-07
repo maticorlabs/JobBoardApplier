@@ -108,6 +108,9 @@ export function decide(fields, answers, ctx = {}, onlyIds = null) {
   const out = { steps: [], resume: [], guesses: [], pending: [] };
   for (const f of fields) {
     if (onlyIds && !onlyIds.has(f.id)) continue;
+    // already filled in by the site (LinkedIn's contact details, earlier answers): keep it,
+    // unless this is a re-fill of fields the site rejected or left empty (onlyIds)
+    if (f._value && !onlyIds && f.type !== 'file') continue;
     const a = byId.get(f.id);
     if (f.type === 'file') {
       if (a?.kind === 'resume' || /resume|\bcv\b|curriculum/i.test(f.label) || (f.required && !/cover|transcript|portfolio|photo|picture/i.test(f.label))) out.resume.push(f.id);
@@ -345,10 +348,12 @@ const CHOICE_TYPES = new Set(['select', 'radio', 'checkbox']);
  */
 export function needsAgent(field, ctx = {}) {
   if (field.type === 'file') return false; // the planner picks resume fields itself
+  if (field._value) return false; // the site filled it in already
   const kind = kindOf(field.label);
   if (LOCAL_KINDS.has(kind)) return false;
   const r = resolve(field, ctx);
   const fallback = ctx.settings?.fallbackText;
+  if (r.source === 'knowledge') return false; // knowledge.json answers it
   if (r.source === 'bank' && r.value !== fallback) return false; // answered before
   if (PROFILE_KINDS.has(kind)) return !!r.pending;
   if (kind === 'experience_years') return !!skillAsked(field.label) || !Number(ctx.profile?.years);

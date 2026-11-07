@@ -1,0 +1,19 @@
+{
+  "_readme": "Answers to questions job forms keep asking. `match` is a regular expression (case-insensitive) tested on the question; `answer` is used as is for text boxes and matched against the options of a list (then each of `options`, in order). The first entry that matches wins, before the agent and the LLM are asked. `about` and each `note` are also given to the LLM as background. Reload the extension after editing.",
+  "about": "",
+  "answers": [
+    { "match": "(completed|have|hold|possess).{0,40}bachelor|bachelor'?s degree\\?", "answer": "Yes", "note": "Has a bachelor's degree" },
+    { "match": "highest (level of )?(education|qualification|degree)", "answer": "Bachelor's Degree", "options": ["Bachelor", "B.Tech", "B.E", "Graduate", "Undergraduate"] },
+    { "match": "english.{0,40}(proficien|level|fluen)|(proficien|level|fluen).{0,40}english", "answer": "Professional working proficiency", "options": ["Full professional", "Professional", "Fluent", "Advanced", "Native or bilingual"], "note": "English: professional working proficiency" },
+    { "match": "(currently|presently) (employed|working)", "answer": "No", "note": "Last working day was 19 June 2026; available immediately" },
+    { "match": "immediate(ly)? (joiner|join|start|available)|join immediately|start immediately", "answer": "Yes", "note": "Can join immediately (0 days notice)" },
+    { "match": "^(are|were) you (currently )?(serving|on) (your |a |the )?notice", "answer": "No" },
+    { "match": "(open|willing|ok|okay|comfortable).{0,30}(contract|freelance|c2h|contract-to-hire|temporary)", "answer": "Yes" },
+    { "match": "(open|willing|ok|okay|comfortable).{0,30}(night|rotational|us|uk) shift", "answer": "Yes" },
+    { "match": "(reliable|stable|good) internet|home office|work from home setup", "answer": "Yes" },
+    { "match": "(own|have) a (laptop|computer|pc)", "answer": "Yes" },
+    { "match": "(over|at least) 18|18 years (of age|or older)|legal age", "answer": "Yes" },
+    { "match": "(do you|are you).{0,20}(agree|willing).{0,30}(background|reference) (check|verification|screen)", "answer": "Yes" },
+    { "match": "pronouns?", "answer": "Prefer not to say" }
+  ]
+}

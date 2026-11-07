@@ -25,37 +25,95 @@ its own:
 ## Use it on the portal
 
 Open LinkedIn, Naukri, Glassdoor, Indeed, Wellfound, Jobgether or one of the
-remote boards, signed in, on any page that lists jobs: your recommended
-jobs, a search, a saved search. A panel appears in the bottom-right corner:
+remote boards, signed in. A panel appears in the **top-right corner** as soon
+as the portal loads (drag it by its header; click the header to fold it). On a
+page that lists jobs (your recommended jobs, a search, a saved search):
 
-**Apply to [25] jobs** (or *no limit*) → **Start applying**. It applies to
-the jobs on that list one by one (each in a new tab, closed when done),
-moves to the next page of the list, and stops at your number or at the end
-of the list. The panel shows applied / sent to employer site / pending /
-skipped and the job it is on; **Stop** finishes the current job and stops.
-Jobs already applied to, or left pending before, are skipped. Each job is
-recorded in job-links like every other.
+**Apply to [25] jobs** (or *all on the list*) → **Start applying**. It applies
+to the jobs on that list one by one (each in a new tab, closed when done),
+moves to the next page of the list, and stops at your number or at the end of
+the list. The panel shows the job it is on and what it is doing, a progress
+bar, applied / pending / sent to employer site / skipped, and the result of
+the last job; **Stop** finishes the current job and stops. Jobs already
+applied to, or left pending before, are skipped. Each job is recorded in
+job-links.
 
-The popup's **Apply to queued jobs** and **Search now** work the queue and the
-keyword search below, without the panel.
+On a page without a job list the panel folds into a small bar and opens again
+when you go to a job list (no reload needed).
 
 It never signs in or creates accounts: sign in to the portals yourself, in
-the same Chrome. A portal you are not signed in to is reported ("sign in to
-it in this Chrome") and its jobs end `pending: login_required`; sign in and
-press **Retry pending**.
+the same Chrome.
+
+## How it answers the questions
+
+For each field of an Easy Apply form, in this order:
+
+1. **What the site filled in already** is kept (LinkedIn pre-fills e-mail,
+   phone, name, city and answers you gave on earlier applications).
+2. **Facts from config.json**: work authorization, sponsorship, notice period,
+   salary by currency, relocation, consents.
+3. **`extension/knowledge.json`**: your answers to the questions forms keep
+   asking (education, English level, immediate joiner…), as regular
+   expressions over the question. Edit it freely.
+4. **The answer bank**: answers used on earlier jobs (Settings → Answer bank).
+5. **A default by the field's data type** (`typeDefaults` in config.json), so
+   the form keeps moving: short text gets `text` ("Python"), whole numbers
+   `integer` (1), grades and scores `decimal`, ratings 80% of their scale
+   ("out of 10" → 8), dates today (in the box's DD/MM/YYYY or MM/DD/YYYY
+   format), yes/no questions Yes, lists their first option, open questions
+   ("why…", "describe…") `fallbackText`. Identity documents and "written
+   without AI" attestations are never made up.
+
+Salaries are kept as whole amounts per year (`currentSalaryInr`,
+`expectedSalaryInr`, `salaryUsdYear`, `salaryUsdHour`) and converted to what
+the question asks: lakhs (55), crores, thousands, per month, per hour, or
+rupees (5500000).
+
+AI answers are **off** (`useAgent: false`, `useLlm: false`). Set either to
+`true` to also ask the EmailHelper agent or the LLM (`llmApiKey`) before the
+type defaults.
+
+A job that does not finish within `jobTimeoutSecs` (120 s), or whose Submit
+keeps showing the same page or a "couldn't submit" notice, is left pending
+and the next job starts.
+
+**When EmailHelper is down** (job-links not reachable, slow, or refusing the
+token), the panel keeps applying: jobs are not recorded in job-links and
+employer links are not queued; the panel says so, the local history
+(Settings → History) records every job and decides what was done before, and
+job-links is tried again a minute later. A missing resume service only
+matters for forms that require a file upload (LinkedIn keeps your saved
+resume). Pending jobs and Retry need job-links.
 
 ## Install
 
 1. EmailHelper running (`run.cmd`) with `JOB_LINKS_ENABLED=true`.
-2. Chrome → `chrome://extensions` → **Developer mode** → **Load unpacked** →
-   choose this project's **`extension`** folder (the one with
-   `manifest.json`). Load `../JobApplier/extension` too.
-3. Settings: the **API token** (`EH_API_TOKEN`) and **Job-links token**
-   (`JOB_LINKS_TOKEN`), your **keywords** (e.g. `Rust engineer, data
-   engineer`), the location (empty = Worldwide / Remote), the portals, and
-   the facts and pay answers (the same as the Career Site Applier's).
-4. Sign in to LinkedIn, Indeed, Glassdoor, Naukri, Wellfound in this Chrome.
-5. **Start** (searches if due, then applies) or **Search now**.
+2. Make the config once (reads the tokens from `../EmailHelper/.env`, never
+   prints them):
+
+   ```bash
+   npm run config
+   ```
+
+   Add an LLM key for open questions with
+   `npm run config -- --llm-key <key>` (Groq by default; for xAI Grok also set
+   `llmBaseUrl` to `https://api.x.ai/v1` and `llmModel` in
+   `extension/config.json`). Fill `profile` in `extension/config.json`
+   (phone, e-mail, city, years): it is used when the agent is not reachable.
+   `config.json` is not committed.
+3. Chrome → `chrome://extensions` → **Developer mode** → **Load unpacked** →
+   choose this project's **`extension`** folder. After editing
+   `config.json` or `knowledge.json`, press the extension's reload icon.
+4. Sign in to LinkedIn (in English) in this Chrome, open a
+   **Jobs** search with the Easy Apply filter, or your recommendations, and
+   press **Start applying** in the panel.
+
+Settings (the extension's options page) shows whether config.json, the
+queue, the agent and the LLM are reachable, the pending jobs (with **Retry
+all pending**), what goes wrong most, the answer bank and the history. Its
+**Overrides** section is optional; values there win over config.json.
+Keyword search across portals (popup) is optional and off until `keywords`
+is set.
 
 ## Portals and boards
 
@@ -81,7 +139,7 @@ requests a day: it is read once per search run.
 ## The engine is shared
 
 `extension/` holds a copy of `../JobApplier/extension` except
-`manifest.json` and `src/mode.js` (`MODE = 'boards'`). After changing the
+`manifest.json`, `src/mode.js` (`MODE = 'boards'`) and `config.json`. After changing the
 engine there:
 
 ```bash
@@ -94,7 +152,9 @@ then reload both extensions in `chrome://extensions`.
 ## Test
 
 ```bash
+npm test              # unit tests (JobApplier/tests)
 npm run e2e           # this extension against the mock portals (JobApplier's e2e harness)
+npm run e2e -- --no-agent   # the same with the agent refusing every request
 ```
 
 Scenarios: LinkedIn Easy Apply, Naukri form / one-click / chatbot, Indeed,

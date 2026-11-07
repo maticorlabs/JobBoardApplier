@@ -5,6 +5,8 @@
   "scripts": {
     "sync": "node scripts/sync.mjs",
     "sync:check": "node scripts/sync.mjs --check",
-    "e2e": "node ../JobApplier/e2e/run.mjs --ext ./extension"
+    "e2e": "node ../JobApplier/e2e/run.mjs --ext ./extension",
+    "config": "node scripts/make-config.mjs",
+    "test": "node --test ../JobApplier/tests/*.test.js"
   }
 }

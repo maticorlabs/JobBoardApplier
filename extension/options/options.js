@@ -1,4 +1,5 @@
-import { DEFAULTS, createApi } from '../src/api.js';
+import { DEFAULTS, createApi, llmAnswers } from '../src/api.js';
+import { configProblems, loadFiles, loadSettings } from '../src/config.js';
 import { MODE } from '../src/mode.js';
 
 const $ = (k) => document.getElementById(k);
@@ -9,7 +10,7 @@ for (const el of document.querySelectorAll('[data-mode]')) el.hidden = el.datase
 $('heading').textContent = MODE === 'boards' ? 'Job board applier' : 'Career site applier';
 document.title = `${$('heading').textContent} settings`;
 
-const stored = { ...DEFAULTS, ...(await chrome.storage.local.get(Object.keys(DEFAULTS))) };
+const stored = await loadSettings();
 for (const k of Object.keys(DEFAULTS)) {
   if (!$(k)) continue;
   if (typeof DEFAULTS[k] === 'boolean') $(k).checked = !!stored[k];
@@ -58,7 +59,7 @@ const jobCell = (j) => {
 };
 
 async function loadPending() {
-  const s = { ...DEFAULTS, ...(await chrome.storage.local.get(Object.keys(DEFAULTS))) };
+  const s = await loadSettings();
   try {
     const r = await createApi(s).list('failed', 1000);
     const pending = (r.links || []).filter((l) => /^pending:/.test(l.status_reason || ''));
@@ -113,6 +114,48 @@ const download = (name, data) => {
 };
 
 $('refresh').onclick = loadPending;
+$('reset').onclick = async () => {
+  await chrome.storage.local.remove(Object.keys(DEFAULTS));
+  location.reload();
+};
+
+async function loadStatus() {
+  const s = await loadSettings();
+  const files = await loadFiles();
+  const mark = (ok, text) => {
+    const td = cell(ok ? `✓ ${text}` : `✗ ${text}`);
+    td.className = ok ? 'yes' : 'no';
+    return td;
+  };
+  const rows = [
+    ['config.json', mark(files.hasConfig, files.hasConfig ? 'found' : 'missing: run "npm run config", then reload the extension')],
+    ['knowledge.json', mark((files.knowledge.answers || []).length > 0, `${(files.knowledge.answers || []).length} answers`)],
+    ['Job-links queue', cell('checking…')],
+    ['Answers', mark(true, s.useAgent || s.useLlm ? `config.json, knowledge.json${s.useAgent ? ', the agent' : ''}${s.useLlm ? ', the LLM' : ''}, then defaults by field type` : 'config.json, knowledge.json, then defaults by field type (agent and LLM off)')],
+    ['Type defaults', mark(true, `text "${s.typeDefaults?.text ?? 'Python'}", number ${s.typeDefaults?.integer ?? 1}, decimal ${s.typeDefaults?.decimal ?? 1}, date today, yes/no Yes`)],
+    ['Profile fallback', mark(!!(s.profile.phone && s.profile.email), [s.profile.fullName, s.profile.email, s.profile.phone, s.profile.location].filter(Boolean).join(' · ') || 'empty (used when the agent is not reachable)')],
+  ];
+  $('statusRows').replaceChildren(...rows.map(([k, v]) => row(cell(k), v)));
+  $('problems').replaceChildren(...configProblems(s, files.hasConfig).map((p) => Object.assign(document.createElement('li'), { textContent: p })));
+  try {
+    const st = await createApi(s).stats();
+    const n = st?.total ?? st?.links ?? Object.values(st?.by_status || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+    $('statusRows').children[2].replaceChildren(cell('Job-links queue'), mark(true, `connected (${s.linksUrl})${n ? `, ${n} jobs` : ''}`));
+  } catch (e) {
+    $('statusRows').children[2].replaceChildren(cell('Job-links queue'), mark(false, e.message));
+  }
+  if (s.useLlm && s.llmApiKey) {
+    const llmRow = row(cell('LLM'), cell('testing…'));
+    $('statusRows').append(llmRow);
+    try {
+      const a = await llmAnswers(s, { profile: s.profile, settings: s, job: { title: 'Software engineer' } }, [{ id: 't', label: 'Are you comfortable working remotely?', type: 'radio', required: true, options: ['Yes', 'No'] }]);
+      llmRow.replaceChildren(cell('LLM'), mark(a.length > 0, a.length ? `${s.llmModel} answers (test question: ${a[0].value})` : `${s.llmModel}: no answer to a test question`));
+    } catch (e) {
+      llmRow.replaceChildren(cell('LLM'), mark(false, `${s.llmModel}: ${e.message}`));
+    }
+  }
+}
+loadStatus();
 $('retryAll').onclick = async () => {
   const r = await chrome.runtime.sendMessage({ type: 'retry' });
   $('pendingCount').textContent = r?.state?.message || r?.error || '';

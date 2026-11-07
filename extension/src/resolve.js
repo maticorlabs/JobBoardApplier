@@ -33,10 +33,16 @@ export const KINDS = [
   ['criminal', /criminal|convicted|conviction|felony|misdemeanou?r|offen[cs]es?\b|pleaded guilty/i],
   ['sponsorship', /sponsor|\bvisa\b|h-?1b/i],
   ['work_auth', /authori[sz]ed to work|eligible to work|eligibility to work|right to work|work permit|legally (able|permitted|allowed|entitled|eligible)|permitted to work|\bcitizen(ship)?\b|work authori[sz]ation/i],
-  ['signature', /signature|sign (your|here|below)|e-?sign|electronic(ally)? sign|full legal name|type your (full )?name/i],
+  ['signature', /signature|sign (your|here|below)|\be-?sign\b|electronic(ally)? sign|full legal name|type your (full )?name/i],
   ['salary', /salary|compensation|\bctc\b|\bpay\b|remuneration|hourly rate|desired rate|expected rate|\bwage/i],
   ['notice', /notice period|start date|when can you (start|join)|earliest (start|date|you can)|available to (start|join)|availability( to start)?|joining date|how soon/i],
   ['relocation', /relocat/i],
+  ['last_day', /last working (day|date)|last day (of|at) (work|employment|your)|\blwd\b|relieving date|date of relieving/i],
+  ['employer', /(current|present|latest|most recent|last) (company|employer|organi[sz]ation)|\b(company|employer|organi[sz]ation) name\b|name of (your )?(current |present )?(company|employer|organi[sz]ation)/i],
+  ['job_title', /(current|present|latest|most recent) (designation|job title|title|role|position)|^(your )?(designation|job title)\b/i],
+  ['university', /\buniversit|\bcollege\b|institut(e|ion) (name|attended)|school name|alma mater/i],
+  ['education', /highest (level of )?(education|qualification|degree)|^(degree|qualification|education)\b/i],
+  ['skills', /^(your |key |primary |technical |top )?skills?\b|skill ?set/i],
   ['consent', /privacy|consent|acknowledg|\bagree\b|terms|\bi (confirm|certify|attest|understand|have read|hereby|declare)\b|accurate|true and (correct|complete)|data (processing|protection)|gdpr|retain my|future (opportunit|roles|positions|openings)|contact me|text messages?|\bsms\b|whatsapp|marketing|recruiting communications/i],
   ['how_heard', /how did you (hear|find|learn|come across)|where did you (hear|find|see)|\bsource\b|referral source|how .{0,20}(hear|find) (about )?(us|this)/i],
   ['referrer', /refer(red)? by|referrer|employee referral|who referred|name of (the )?(employee|person)/i],
@@ -201,40 +207,50 @@ export function salaryAnswer(field, opts, job, s) {
   const label = norm(field.label);
   const hay = `${label} ${opts.join(' ')}`;
   const lakhUnit = /lakh|lac|lpa/i.test(hay);
-  const kUnit = !lakhUnit && opts.some((o) => /\d\s*k\b/i.test(o));
-  const inOptionUnit = (n, inr) => (inr && lakhUnit ? n / 100000 : kUnit ? n / 1000 : n);
-  if (/current|present|last|previous|existing|drawn/i.test(label)) {
-    const n = firstNumber(s.currentSalary);
-    if (!s.currentSalary) return field.type === 'number' || opts.length ? null : { text: 'I would prefer to discuss this during the process.', number: null, optionNumber: null, source: 'guess' };
-    if (n !== null && /lpa|lakh|lac/i.test(s.currentSalary)) {
-      // "55 LPA": lakh boxes get 55, rupee boxes 5500000, range lists the matching range
-      const full = Number(n) * 100000;
-      return { text: lakhUnit ? n : s.currentSalary, number: lakhUnit ? Number(n) : full, optionNumber: inOptionUnit(full, true), source: 'rule' };
-    }
-    return { text: s.currentSalary, number: n === null ? null : Number(n), optionNumber: n === null ? null : Number(n), source: 'rule' };
-  }
-  if (s.expectedSalary) {
+  const croreUnit = !lakhUnit && /crore|\bcr\b/i.test(hay);
+  const kUnit = !lakhUnit && !croreUnit && (/\bthousands?\b|\(k\)|\bin k\b/i.test(label) || opts.some((o) => /\d\s*k\b/i.test(o)));
+  const monthly = /per month|monthly|\/\s*month|\bp\.?m\.?$|a month\b|\bin month\b/i.test(label);
+  const hourly = /\bhour|hourly|\/\s*hr\b|per hr\b|hourly rate|\brate\b/i.test(label);
+  const current = /current|present|last|previous|existing|drawn/i.test(label);
+  const dollars = /\$|usd|dollar/i.test(hay);
+  const inr = !dollars && (/₹|inr|rupee|lakh|lac|lpa|crore|\bctc\b/i.test(`${hay} ${job.salary || ''}`) || (countriesIn(job.location).includes('india') && !isRemoteJob(job, label)));
+  const round = (v) => Math.round(v * 100) / 100;
+  // A fixed expected-pay answer from config.json, used as is where no unit conversion is asked for.
+  if (!current && s.expectedSalary && !lakhUnit && !croreUnit && !kUnit && !monthly) {
     const n = firstNumber(s.expectedSalary);
     return { text: s.expectedSalary, number: n === null ? null : Number(n), optionNumber: n === null ? null : Number(n), source: 'rule' };
   }
-  const dollars = /\$|usd|dollar/i.test(hay);
-  const inr = !dollars && (/₹|inr|rupee|lakh|lac|lpa|\bctc\b/i.test(`${hay} ${job.salary || ''}`) || (countriesIn(job.location).includes('india') && !isRemoteJob(job, label)));
-  if (inr) {
-    const lakh = Number(s.salaryInrLakh ?? 55);
-    const full = lakh * 100000;
-    return {
-      text: lakhUnit ? `${lakh}` : `INR ${lakh} lakh per annum`,
-      number: lakhUnit ? lakh : full,
-      optionNumber: inOptionUnit(full, true),
-      source: 'rule',
-    };
+  const currentInr = Number(s.currentSalaryInr) || inrFromText(s.currentSalary);
+  if (current && !currentInr && !Number(s.currentSalaryUsd)) {
+    return field.type === 'number' || opts.length ? null : { text: 'I would prefer to discuss this during the process.', number: null, optionNumber: null, source: 'guess' };
   }
-  if (/hour|hourly|\/\s*hr|per hr|rate/i.test(label)) {
-    const h = Number(s.salaryUsdHour ?? 55);
+  if (inr) {
+    const year = current ? currentInr : Number(s.expectedSalaryInr) || Number(s.salaryInrLakh) * 1e5 || inrFromText(s.expectedSalary) || currentInr;
+    if (!year) return null;
+    let v = monthly ? year / 12 : hourly && !current ? year / 2080 : year;
+    v = lakhUnit ? round(v / 1e5) : croreUnit ? round(v / 1e7) : kUnit ? Math.round(v / 1e3) : Math.round(v);
+    // text boxes: "55 LPA" (number boxes and numeric questions get `number`)
+    const text = lakhUnit || croreUnit || kUnit || monthly || (hourly && !current) ? String(Math.round(v)) : `${round(year / 1e5)} LPA`;
+    return { text, number: v, optionNumber: v, source: 'rule' };
+  }
+  if (hourly && !current) {
+    const h = Number(s.salaryUsdHour) || 55;
     return { text: `$${h} per hour`, number: h, optionNumber: h, source: 'rule' };
   }
-  const y = Number(s.salaryUsdYear ?? 100000);
-  return { text: `$${y.toLocaleString('en-US')} per year`, number: y, optionNumber: inOptionUnit(y, false), source: 'rule' };
+  const usdInr = Number(s.usdInr) || 88;
+  const year = current ? Number(s.currentSalaryUsd) || Math.round(currentInr / usdInr) : Number(s.salaryUsdYear) || 100000;
+  let v = monthly ? year / 12 : year;
+  v = round(kUnit ? v / 1e3 : v);
+  return { text: monthly || kUnit ? String(v) : `$${year.toLocaleString('en-US')} per year`, number: v, optionNumber: v, source: 'rule' };
+}
+
+/** Rupees per year from text such as "55 LPA", "55 lakh", "1.2 crore", "5500000" (0 when there is no number). */
+export function inrFromText(t) {
+  const n = Number(firstNumber(t));
+  if (!n) return 0;
+  if (/crore|\bcr\b/i.test(String(t))) return n * 1e7;
+  if (/lpa|lakh|lac/i.test(String(t)) || n < 1000) return n * 1e5;
+  return n;
 }
 
 const TECH_GENERIC_RE =/^(total|overall|professional|relevant|work|working|industry|related|full[- ]time|this|the|a|an|similar|it|software|years?)\b/i;
@@ -266,6 +282,12 @@ export function resolve(field, ctx = {}) {
   const done = (value, source = 'rule') =>
     value === null || value === undefined || value === '' ? null : { value, kind, source, guessed: true };
   const pending = (why) => ({ pending: why, kind });
+
+  // 0. knowledge.json: answers you wrote for questions forms keep asking.
+  if (kind !== 'identity_doc' && kind !== 'ai_attestation') {
+    const k = knowledgeAnswer(field, ctx.knowledge, opts);
+    if (k !== null) return { value: k, kind, source: 'knowledge', guessed: true };
+  }
 
   // 1. The answer bank: the same question answered before.
   const banked = ctx.bank?.[bankKey(label)];
@@ -335,14 +357,19 @@ export function resolve(field, ctx = {}) {
         const neg = opts.find((x) => /negotiable|flexible|open/i.test(x));
         return done(o || neg || opts[Math.floor(opts.length / 2)], 'guess') || pending('salary: no options');
       }
-      if (field.type === 'number') return m.number !== null ? done(String(m.number)) : pending('numeric current-salary question: set "Current salary" in Settings');
+      if (wantsNumber(field, label) && m.number !== null) return done(String(m.number));
+      if (field.type === 'number') return pending('numeric current-salary question: set "Current salary" in Settings');
       return done(m.text, m.source);
     }
     case 'notice': {
       const notice = s.noticePeriod || 'Immediately';
       if (field.type === 'date') return done(startDate(notice));
       if (choice) return done(pickOption(opts, notice)) || done(optionForDays(opts, daysOf(notice)), 'guess') || done(opts[0], 'guess');
-      if (field.type === 'number') return done(firstNumber(notice) || '0', 'guess');
+      if (wantsNumber(field, label)) {
+        const days = daysOf(notice) ?? Number(firstNumber(notice) || 0);
+        const per = /month/i.test(label) ? 30 : /week/i.test(label) ? 7 : 1;
+        return done(String(Math.round(days / per)), 'guess');
+      }
       return done(notice);
     }
     case 'relocation':
@@ -398,7 +425,7 @@ export function resolve(field, ctx = {}) {
       if (v) return opts.length ? done(pickOption(opts, v)) || done(ownEmail, 'guess') || pending(`no option matching your ${kind.replace('_', ' ')}`) : done(v, 'rule');
       if (ownEmail) return done(ownEmail, 'guess');
       if (!field.required) return { skip: true, kind };
-      return pending(`${kind.replace('_', ' ')} unknown: the agent did not answer`);
+      return pending(`${kind.replace('_', ' ')} unknown: the agent did not answer and config.json "profile" has none`);
     }
     case 'city': {
       const loc = profile.location || '';
@@ -422,11 +449,34 @@ export function resolve(field, ctx = {}) {
       if (profile.website) return done(profile.website);
       if (!field.required) return { skip: true, kind };
       return pending('asks for a URL the profile does not have');
+    case 'last_day': {
+      // config.json profile.lastWorkingDay ("2026-06-19"); without it, today
+      const d = profile.lastWorkingDay ? new Date(profile.lastWorkingDay) : new Date();
+      if (choice) break;
+      return done(dateFor(field, isNaN(d) ? new Date() : d));
+    }
+    case 'employer':
+      if (choice) break;
+      return profile.currentCompany ? done(profile.currentCompany) : field.required ? done(typeDefaults(s).text, 'guess') : { skip: true, kind };
+    case 'job_title':
+      if (choice) break;
+      return profile.currentTitle ? done(profile.currentTitle) : field.required ? done(typeDefaults(s).text, 'guess') : { skip: true, kind };
+    case 'university':
+      if (profile.university) return opts.length ? done(pickOption(opts, profile.university)) || done(opts[0], 'guess') : done(profile.university);
+      break;
+    case 'education':
+      if (profile.education) return opts.length ? done(pickOption(opts, profile.education)) || done(optionLike(opts, /bachelor|b\.?tech|b\.?e\b|graduate/i), 'guess') || done(opts[0], 'guess') : done(profile.education);
+      break;
+    case 'skills':
+      if (profile.skills && !choice) return done(field.type === 'combobox' ? String(profile.skills).split(/[,;]/)[0].trim() : profile.skills);
+      break;
     default:
       break;
   }
 
-  // 3. Best guess by field type.
+  // 3. A default by the field's data type (config.json "typeDefaults"): yes for yes/no,
+  // the first option of a list, a number for numbers, a date for dates, a word for short text.
+  const td = typeDefaults(s);
   if (field.type === 'checkbox' && opts.length <= 1) {
     if (!field.required) return { skip: true, kind };
     return s.acceptConsents ? done(true, 'guess') : pending('required checkbox: turn on "Accept consents" to allow');
@@ -439,18 +489,122 @@ export function resolve(field, ctx = {}) {
       opts[0];
     return done(pick, 'guess');
   }
-  if (field.type === 'number') return done(firstNumber(label) ? '0' : String(profile.years || s.skillYears || 3), 'guess');
-  if (field.type === 'date') return done(startDate(s.noticePeriod));
-  if (field.type === 'email' || field.type === 'tel') return pending(`${field.type} field the profile could not fill`);
+  if (field.type === 'email') return profile.email ? done(profile.email) : pending('email field the profile could not fill');
+  if (field.type === 'tel') return profile.phone ? done(profile.phone) : pending('phone field the profile could not fill');
+  if (field.type === 'date' || isDateQuestion(field, label)) return done(dateFor(field, new Date()), 'guess');
+  if (field.type === 'number' || wantsNumber(field, label)) return done(numberDefault(label, td), 'guess');
   if (field.type === 'combobox') {
-    if (/city|location|where .* (live|based|located)/i.test(label) && profile.location) return done(profile.location);
-    return pending('type-ahead list with an unknown answer');
+    if (/city|location|where .* (live|based|located)/i.test(label) && profile.location) return done(profile.location.split(',')[0].trim());
+    return done(td.text, 'guess'); // the first suggestion for the default word
   }
   if (['text', 'textarea'].includes(field.type) || !field.type) {
     if (!field.required && field.type !== 'textarea') return { skip: true, kind };
-    return done(s.fallbackText || "I'd be glad to discuss this in more detail during the interview process.", 'guess');
+    // open questions get a sentence; short text boxes the default word
+    if (field.type === 'textarea' || OPEN_QUESTION_RE.test(label)) return done(s.fallbackText || "I'd be glad to discuss this in more detail during the interview process.", 'guess');
+    return done(td.text, 'guess');
   }
   return pending(`cannot answer a ${field.type} field`);
+}
+
+/** Defaults by data type, from config.json "typeDefaults". */
+export function typeDefaults(s = {}) {
+  return { text: 'Python', integer: 1, decimal: 1, ...(s.typeDefaults || {}) };
+}
+
+const OPEN_QUESTION_RE = /\b(why|describe|explain|tell (us|me)|summar|cover letter|about (yourself|you)|motivat|elaborate|share (an|a|your)|what (makes|excites|interests)|how would you)\b/i;
+const DATE_LABEL_RE = /\bdate\b|\bdd[\/.-]mm|\bmm[\/.-]dd|\byyyy\b|\bwhen (did|will|can)\b/i;
+
+/** A text box that asks for a date (its wording or a dd/mm/yyyy placeholder). */
+export function isDateQuestion(field, label = field.label) {
+  if (field.type === 'date') return true;
+  if (field.type && field.type !== 'text') return false;
+  return DATE_LABEL_RE.test(norm(label)) || /\b(dd|mm|yyyy)\b/i.test(field._placeholder || '');
+}
+
+/** A date as the field wants it: ISO for date inputs, else the placeholder's format (DD/MM/YYYY by default). */
+export function dateFor(field, d) {
+  const p2 = (n) => String(n).padStart(2, '0');
+  const y = d.getFullYear();
+  const m = p2(d.getMonth() + 1);
+  const day = p2(d.getDate());
+  if (field.type === 'date') return `${y}-${m}-${day}`;
+  const ph = String(field._placeholder || '').toLowerCase();
+  if (/yyyy[-/.]mm[-/.]dd/.test(ph)) return `${y}-${m}-${day}`;
+  if (/mm[-/.]dd[-/.]yyyy/.test(ph)) return `${m}/${day}/${y}`;
+  const sep = /dd(.)mm/.exec(ph)?.[1] || '/';
+  return `${day}${sep}${m}${sep}${y}`;
+}
+
+/**
+ * A number for a question nothing else answers: a rating gets 80% of its scale ("out of 10" → 8,
+ * "1-5" → 4), grades and scores the decimal default, anything else the integer default.
+ */
+export function numberDefault(label, td = typeDefaults()) {
+  const l = norm(label);
+  const scale = /out of (\d+)|scale of \d+\s*(?:-|to)\s*(\d+)|\(?\b1\s*(?:-|to)\s*(\d+)\)?/i.exec(l);
+  if (scale && /rate|rating|scale|proficien|level|score|comfortable|confiden/i.test(l)) {
+    const max = Number(scale[1] || scale[2] || scale[3]);
+    if (max > 1 && max <= 100) return String(Math.round(max * 0.8));
+  }
+  if (/\b(c?gpa|cgpa|percentage|percent|%|score|marks|grade)\b/i.test(l)) return String(td.decimal);
+  return String(td.integer);
+}
+
+const optionLike = (opts, re) => opts.find((o) => re.test(o)) || null;
+
+/**
+ * The knowledge.json answer for a field, or null. `knowledge`: { answers: [{ match, answer, options? }] }
+ * where `match` is a regular expression (case-insensitive) tested on the question. For a list,
+ * `answer` (or one of `options`, tried in order) must match one of its options.
+ */
+export function knowledgeAnswer(field, knowledge, opts = realOptions(field)) {
+  for (const e of knowledge?.answers || []) {
+    if (!e || !e.match) continue;
+    let re;
+    try {
+      re = new RegExp(e.match, 'i');
+    } catch {
+      continue;
+    }
+    if (!re.test(norm(field.label))) continue;
+    const wants = [e.answer, ...(e.options || [])].filter((x) => x !== undefined && x !== null && x !== '');
+    if (!opts.length) {
+      if (field.type === 'checkbox') return isYes(wants[0]);
+      // a yes/no answer never goes into a box that takes a number
+      if (wantsNumber(field) && /^(yes|no)$/i.test(String(wants[0]))) continue;
+      if (field.type === 'number') {
+        const n = String(wants[0]).match(/\d+(\.\d+)?/);
+        if (n) return n[0];
+        continue;
+      }
+      return wants[0] ?? null;
+    }
+    for (const w of wants) {
+      if (typeof w === 'boolean') {
+        const yn = yesNo(field, w);
+        if (yn !== null && yn !== undefined) return yn;
+        continue;
+      }
+      const o = pickOption(opts, w);
+      if (o) return o;
+    }
+  }
+  return null;
+}
+
+const isYes = (v) => v === true || /^(yes|true|y|1|checked|agree)$/i.test(norm(v));
+
+/**
+ * A text box that takes only a number. LinkedIn draws its number questions ("Current CTC per
+ * annum?", "Notice period in days?", "How many years…") as plain text boxes and rejects "55 LPA"
+ * or "0 days" with "Invalid input"; their wording is all that tells them apart.
+ */
+const NUMERIC_TEXT_RE =
+  /\bin (days|weeks|months|years|lakhs?|lacs?|lpa|inr|rupees|usd|dollars|numbers?)\b|\((in )?(days|weeks|months|years|lakhs?|lacs?|lpa|inr|usd)\)|\bper (annum|year|month|hour)\b|\bctc\b|\bhow many\b|\bnumber of\b/i;
+export function wantsNumber(field, label = field.label) {
+  if (field.type === 'number') return true;
+  if (field.type && field.type !== 'text') return false;
+  return !(field.options || []).length && NUMERIC_TEXT_RE.test(norm(label));
 }
 
 /** Record answers in the bank (newest wins) and in the guess log. */

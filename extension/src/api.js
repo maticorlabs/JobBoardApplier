@@ -11,13 +11,30 @@ export const DEFAULTS = {
   platforms: [], // claim only these platforms; empty = any
   maxAgeHours: 0, // claim jobs of any age (0 = no limit)
 
+  // An OpenAI-compatible LLM for questions the agent, the knowledge base and the
+  // rules cannot answer (Groq by default; xAI Grok: https://api.x.ai/v1 + grok-* model)
+  llmBaseUrl: 'https://api.groq.com/openai/v1',
+  llmModel: 'openai/gpt-oss-20b',
+  llmApiKey: '',
+  llmReasoningEffort: 'low', // sent to reasoning models; '' = not sent
+  // Off: answers come from config.json, knowledge.json and defaults by field type only (no AI)
+  useAgent: false, // ask the EmailHelper agent (its LLM) open questions and the profile
+  useLlm: false, // ask the LLM above what nothing else answers
+  // Facts about you (config.json "profile")
+  profile: {
+    fullName: '', first: '', last: '', email: '', phone: '', location: '', years: 0, linkedin: '', website: '', summary: '',
+    currentCompany: '', currentTitle: '', lastWorkingDay: '', university: '', education: '', skills: '',
+  },
+  // Answers by data type when nothing else answers: short text, whole numbers, decimals; dates get today, yes/no "Yes"
+  typeDefaults: { text: 'Python', integer: 1, decimal: 1 },
+
   // Autonomy
   jobBoards: true, // also apply on LinkedIn, Naukri, Glassdoor, Wellfound, Indeed
   acceptConsents: true, // tick privacy / terms / "I confirm the information is accurate" boxes
   acceptWaivers: false, // arbitration and class-action waivers stay pending unless on
   closeTabs: true, // close each job's tab when done
-  jobTimeoutSecs: 480, // give a job up (pending) after this long (the agent's LLM can take minutes on long forms)
-  pauseBetweenJobsSecs: 10,
+  jobTimeoutSecs: 120, // give a job up (pending) after this long and go on with the next one
+  pauseBetweenJobsSecs: 5,
 
   // Facts the applier never guesses: empty = such questions stay pending
   authorizedCountries: 'India', // where the person may work; remote jobs count as India (they work from there)
@@ -29,8 +46,13 @@ export const DEFAULTS = {
   expectedSalary: '', // a fixed answer, e.g. "35 LPA"; empty = the defaults by currency below
   salaryUsdYear: 100000, // expected pay when the form asks in dollars, per year
   salaryUsdHour: 55, // … per hour
-  salaryInrLakh: 55, // … in rupees, lakh per annum
-  currentSalary: '55 LPA', // current CTC; "55 LPA" is shaped like expected pay (55 / 5500000 / a lakh range)
+  salaryInrLakh: 55, // … in rupees, lakh per annum (used when expectedSalaryInr is 0)
+  currentSalary: '55 LPA', // current CTC as text (used when currentSalaryInr is 0)
+  // Whole amounts per year; questions in lakhs, crores, thousands, per month or per hour get converted values
+  currentSalaryInr: 0, // e.g. 5500000
+  expectedSalaryInr: 0, // e.g. 6500000
+  currentSalaryUsd: 0, // 0 = currentSalaryInr / usdInr
+  usdInr: 88, // rupees per dollar
   noticePeriod: '0 days', // e.g. "30 days"
   willingToRelocate: 'yes',
   skillYears: 3, // years claimed for a skill when only the total is known
@@ -210,16 +232,109 @@ export function profileFrom(answers, settings = {}) {
     return a && a.value !== null && a.value !== undefined ? String(a.value).trim() : '';
   };
   const years = Number((v('p_years').match(/\d+(\.\d+)?/) || [])[0]);
-  const fullName = v('p_name') || settings.fullName || [v('p_first'), v('p_last')].filter(Boolean).join(' ');
+  const p = settings.profile || {};
+  const fullName = v('p_name') || settings.fullName || p.fullName || [v('p_first') || p.first, v('p_last') || p.last].filter(Boolean).join(' ');
+  const pYears = Number(p.years);
   return {
     fullName,
-    first: v('p_first') || fullName.split(' ')[0] || '',
-    last: v('p_last') || fullName.split(' ').slice(1).join(' '),
-    email: v('p_email'),
-    phone: v('p_phone'),
-    years: Number.isFinite(years) && years > 0 ? years : null,
-    location: v('p_location'),
-    linkedin: v('p_linkedin'),
-    website: v('p_website'),
+    first: v('p_first') || p.first || fullName.split(' ')[0] || '',
+    last: v('p_last') || p.last || fullName.split(' ').slice(1).join(' '),
+    email: v('p_email') || p.email || '',
+    phone: v('p_phone') || p.phone || '',
+    years: Number.isFinite(years) && years > 0 ? years : pYears > 0 ? pYears : null,
+    location: v('p_location') || p.location || '',
+    linkedin: v('p_linkedin') || p.linkedin || '',
+    website: v('p_website') || p.website || '',
   };
+}
+
+/**
+ * Answers from an OpenAI-compatible LLM (Groq, xAI Grok, OpenAI) for the
+ * questions nothing else could answer. Returns agent-shaped answers
+ * [{ id, kind: 'value', value }] (empty when no key is set or the call fails).
+ * `facts`: { profile, about, known: [{ q, a }], settings, job }.
+ */
+export async function llmAnswers(settings, facts, fields, fetchImpl = fetch, timeoutMs = 45_000) {
+  if (!settings.llmApiKey || !fields.length) return [];
+  const s = facts.settings || settings;
+  const p = facts.profile || {};
+  const lines = [
+    `Name: ${p.fullName || ''}`,
+    p.location && `Location: ${p.location}`,
+    p.years && `Total years of experience: ${p.years}`,
+    p.email && `Email: ${p.email}`,
+    p.phone && `Phone: ${p.phone}`,
+    p.linkedin && `LinkedIn: ${p.linkedin}`,
+    s.authorizedCountries && `Authorized to work in: ${s.authorizedCountries} (no other country)`,
+    s.needsSponsorship && `Needs visa sponsorship: ${s.needsSponsorship}`,
+    s.noticePeriod && `Notice period: ${s.noticePeriod}`,
+    s.currentSalary && `Current salary: ${s.currentSalary}`,
+    s.expectedSalary && `Expected salary: ${s.expectedSalary}`,
+    s.willingToRelocate && `Willing to relocate: ${s.willingToRelocate}`,
+  ].filter(Boolean);
+  const known = (facts.known || []).slice(0, 60).map((k) => `- ${k.q}: ${k.a}`);
+  const job = facts.job || {};
+  const prompt = [
+    'You fill in a job application for the candidate below. Answer every question as the candidate, truthfully from the facts given;',
+    'where the facts do not say, give the most plausible answer for this candidate that keeps the application moving (never "N/A" for a required question).',
+    'For a question with options, the value must be exactly one of the options (several, as an array, only when the type is checkbox).',
+    'Numbers: digits only. Yes/no questions without options: "Yes" or "No". Text: short, first person, specific; at most 3 sentences unless the type is textarea.',
+    '',
+    'CANDIDATE',
+    ...lines,
+    facts.about ? `About: ${String(facts.about).slice(0, 3000)}` : '',
+    known.length ? 'Answers given before:' : '',
+    ...known,
+    '',
+    'JOB',
+    `Title: ${job.title || ''}`,
+    job.company ? `Company: ${job.company}` : '',
+    job.location ? `Location: ${job.location}` : '',
+    job.description ? `Description: ${String(job.description).slice(0, 2500)}` : '',
+    '',
+    'QUESTIONS (JSON)',
+    JSON.stringify(fields.map((f) => ({ id: f.id, question: f.label, type: f.type, required: !!f.required, options: f.options?.length ? f.options : undefined }))),
+    '',
+    'Reply with JSON only: {"answers":[{"id":"<id>","value":<answer>}]} with one entry per question.',
+  ]
+    .filter((x) => x !== '')
+    .join('\n');
+  const body = {
+    model: settings.llmModel,
+    messages: [{ role: 'user', content: prompt }],
+    temperature: 0.2,
+    response_format: { type: 'json_object' },
+  };
+  if (settings.llmReasoningEffort) body.reasoning_effort = settings.llmReasoningEffort;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    let res = await fetchImpl(`${String(settings.llmBaseUrl).replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${settings.llmApiKey}` },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    if (res.status === 400 && (body.reasoning_effort || body.response_format)) {
+      // a model that takes neither option: plain request
+      delete body.reasoning_effort;
+      delete body.response_format;
+      res = await fetchImpl(`${String(settings.llmBaseUrl).replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${settings.llmApiKey}` },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+    }
+    if (!res.ok) throw new ApiError('llm', res.status, `HTTP ${res.status}`);
+    const j = await res.json();
+    const text = j?.choices?.[0]?.message?.content || '';
+    const json = JSON.parse((text.match(/\{[\s\S]*\}/) || ['{}'])[0]);
+    const ids = new Set(fields.map((f) => f.id));
+    return (json.answers || [])
+      .filter((a) => a && ids.has(a.id) && a.value !== null && a.value !== undefined && a.value !== '')
+      .map((a) => ({ id: a.id, kind: 'value', value: a.value, source: 'llm' }));
+  } finally {
+    clearTimeout(timer);
+  }
 }

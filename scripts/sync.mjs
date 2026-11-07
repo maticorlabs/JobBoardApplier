@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FROM = path.resolve(ROOT, '..', 'JobApplier', 'extension');
 const TO = path.join(ROOT, 'extension');
-const OWN = new Set(['manifest.json', path.join('src', 'mode.js')]);
+const OWN = new Set(['manifest.json', path.join('src', 'mode.js'), 'config.json']);
 const check = process.argv.includes('--check');
 
 async function* files(dir, rel = '') {

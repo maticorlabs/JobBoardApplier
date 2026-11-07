@@ -4,7 +4,11 @@ const $ = (id) => document.getElementById(id);
 const send = (msg) => chrome.runtime.sendMessage(msg);
 const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-function render({ state, stats, paused, error } = {}) {
+function render({ state, stats, paused, error, problems } = {}) {
+  if (problems !== undefined) {
+    $('problems').hidden = !problems.length;
+    $('problems').textContent = problems.join(' · ');
+  }
   if (stats !== undefined) {
     $('queue').textContent = stats ? `queue: ${stats.by_status?.new ?? 0} new` : 'queue: offline';
     $('queue').className = `pill ${stats ? 'ok' : 'err'}`;
@@ -36,11 +40,12 @@ $('pause').onclick = () => act({ type: 'pause' });
 $('retry').onclick = () => act({ type: 'retry' }).then(() => send({ type: 'get' }).then(render));
 $('fill').onclick = () => act({ type: 'fill' });
 $('heading').textContent = MODE === 'boards' ? 'Job board applier' : 'Career site applier';
-$('search').hidden = MODE !== 'boards';
+// searching by keyword is optional (Settings → Overrides → Keywords); the panel on the portal is the main way in
+$('search').hidden = true;
 if (MODE === 'boards') {
   // the main way in is the panel on the portal itself
   $('start').textContent = 'Apply to queued jobs';
-  $('hint').textContent = 'Open LinkedIn, Naukri, Glassdoor, Indeed, Jobgether… and press "Start applying" in the panel at the bottom right.';
+  $('hint').textContent = 'Open LinkedIn, Naukri, Glassdoor, Indeed, Jobgether… and press "Start applying" in the panel at the top right.';
 }
 $('search').onclick = () => act({ type: 'search' });
 $('options').onclick = (e) => {

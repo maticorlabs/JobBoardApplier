@@ -19,28 +19,24 @@
       table { width: 100%; border-collapse: collapse; font-size: 12px; }
       th, td { text-align: left; border-bottom: 1px solid var(--border); padding: 4px 6px; vertical-align: top; }
       td.wrap { word-break: break-word; }
+      summary { cursor: pointer; margin-bottom: 8px; }
+      .problems li { color: #cf222e; margin: 4px 0; }
+      .yes { color: #1a7f37; font-weight: 600; } .no { color: #cf222e; font-weight: 600; }
     </style>
     <script type="module" src="options.js"></script>
   </head>
   <body>
     <h1 id="heading">Job applier</h1>
+    <section id="status">
+      <h2>Status</h2>
+      <p><small>Tokens, service URLs, the LLM key and your profile facts come from <code>extension/config.json</code>; answers to common questions from <code>extension/knowledge.json</code>. Edit those files, then reload the extension in <code>chrome://extensions</code>. Nothing needs to be typed in here.</small></p>
+      <table><tbody id="statusRows"></tbody></table>
+      <ul id="problems" class="problems"></ul>
+    </section>
+
+    <details id="overrides">
+      <summary><h2 style="display:inline">Other settings (optional)</h2> <small>config.json wins for every key it has</small></summary>
     <form id="form">
-      <section>
-        <h2>Connections</h2>
-        <div class="grid">
-          <div><label for="apiToken">API token</label><input id="apiToken" type="password" autocomplete="off">
-            <small>EH_API_TOKEN (agent and knowledge service).</small></div>
-          <div><label for="linksToken">Job-links token</label><input id="linksToken" type="password" autocomplete="off">
-            <small>JOB_LINKS_TOKEN.</small></div>
-          <div><label for="knowledgeToken">Knowledge service token</label><input id="knowledgeToken" type="password" autocomplete="off" placeholder="same as the API token"></div>
-          <div><label for="person">Person</label><input id="person" placeholder="any"></div>
-          <div><label for="agentUrl">Agent URL</label><input id="agentUrl"></div>
-          <div><label for="linksUrl">Job-links URL</label><input id="linksUrl"></div>
-          <div><label for="knowledgeUrl">Knowledge service URL</label><input id="knowledgeUrl"></div>
-          <div><label for="platforms">Platforms</label><input id="platforms" placeholder="any, e.g. greenhouse, lever, linkedin"></div>
-          <div><label for="maxAgeHours">Max job age (hours)</label><input id="maxAgeHours" type="number" min="0"><small>0 = every job in the queue.</small></div>
-        </div>
-      </section>
 
       <section data-mode="boards">
         <h2>Search</h2>
@@ -108,9 +104,11 @@
 
       <div class="row">
         <button class="primary" type="submit">Save</button>
+        <button id="reset" type="button">Reset to config.json</button>
         <span id="saved" class="pill ok" hidden>saved</span>
       </div>
     </form>
+    </details>
 
     <section>
       <h2>Pending jobs</h2>

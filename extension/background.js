@@ -14,7 +14,8 @@
 // and making up identity documents, criminal record, work authorization or
 // visa answers (those come from Settings or stay pending).
 
-import { ApiError, DEFAULTS, PROFILE_FIELDS, createApi, profileFrom } from './src/api.js';
+import { ApiError, PROFILE_FIELDS, createApi, llmAnswers, profileFrom } from './src/api.js';
+import { configProblems, loadFiles, loadSettings } from './src/config.js';
 import {
   SITEWIDE_BLOCKERS,
   bestFrame,
@@ -57,8 +58,30 @@ const MAX_CHAT = 30; // questions in a chat questionnaire
 const HISTORY_MAX = 1000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const settings = async () => ({ ...DEFAULTS, ...(await chrome.storage.local.get(Object.keys(DEFAULTS))) });
-const api = async () => createApi(await settings());
+const settings = loadSettings;
+const knowledge = async () => (await loadFiles()).knowledge;
+// Local services answer in milliseconds; one that hangs must not hold up applying (15 s, the agent's answers have their own limit).
+const api = async () => createApi(await settings(), fetch, 15_000);
+
+// ---- job-links offline ----
+// The queue (EmailHelper job-links) records every job and lists the pending ones. When it is
+// down, the panel keeps applying: jobs are not recorded there, and the local history decides
+// what was done before. After a failure it is tried again only after a minute.
+let linksDownUntil = 0;
+const linksOffline = () => Date.now() < linksDownUntil;
+const markLinksDown = (e) => {
+  linksDownUntil = Date.now() + 60_000;
+  console.warn('job-links unavailable, applying without recording', e?.message || e);
+};
+/** A job-links failure that means "not reachable" (down, timed out, 5xx), not "this request was wrong". */
+const unreachable = (e) => !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+
+/** URLs the local history says were applied to, sent to the employer, skipped or left pending before. */
+async function doneLocally() {
+  const { history: h = [] } = await chrome.storage.local.get('history');
+  // exact URLs (without #): a query can be the job's id (Indeed ?jk=, Glassdoor ?jl=)
+  return new Set(h.flatMap((x) => [x.url, x.listed]).map((u) => String(u || '').split('#')[0]).filter(Boolean));
+}
 const run = (target, func, args = []) => chrome.scripting.executeScript({ target, func, args });
 
 async function clientId() {
@@ -93,6 +116,8 @@ const status = async (text) => {
 
 async function report(events) {
   if (!events.length) return;
+  const s = await settings();
+  if (!s.useAgent || !s.apiToken) return; // feedback is for the agent: off with it
   try {
     await (await api()).events(events);
   } catch (e) {
@@ -366,12 +391,15 @@ async function profileFor(job) {
   if (job.run.profile) return job.run.profile;
   const s = await settings();
   let answers = [];
-  try {
-    const r = await (await api()).answers(job.person, {}, PROFILE_FIELDS);
-    answers = r.answers;
-    job.person = r.person ?? job.person;
-  } catch (e) {
-    console.warn('profile answers failed', e);
+  if (s.useAgent && s.apiToken) {
+    try {
+      const r = await (await api()).answers(job.person, {}, PROFILE_FIELDS);
+      answers = r.answers;
+      job.person = r.person ?? job.person;
+    } catch (e) {
+      console.warn('profile answers failed', e);
+      job.notes.push(`agent profile: ${e.message}`);
+    }
   }
   job.run.profile = profileFrom(answers, s);
   return job.run.profile;
@@ -401,11 +429,43 @@ function variant(f, text, attempt) {
     return attempt === 1 ? digits.slice(-10) : digits;
   }
   if (f.type === 'number') return s.replace(/[^\d.]/g, '').split('.')[0];
+  // a text box that rejected "55 LPA" / "0 days": the number alone
+  if (/\d/.test(s) && s.length <= 40 && !/@/.test(s)) return s.replace(/,/g, '').match(/\d+(\.\d+)?/)[0];
   if (f.type === 'date') {
     const d = new Date(s);
     return isNaN(d) ? s : `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
   }
   return s;
+}
+
+/** An answer worth using (a value). */
+const usable = (a) => a?.kind === 'value' && a.value !== null && a.value !== undefined && a.value !== '';
+
+/** What the resolver works from: settings, the answer bank, knowledge.json, the profile, the job. */
+async function answerContext(job, s) {
+  return {
+    settings: s,
+    bank: (await chrome.storage.local.get('bank')).bank || {},
+    knowledge: await knowledge(),
+    profile: await profileFor(job),
+    job: jobFromLink(job.link),
+  };
+}
+
+/** The LLM's answers for `fields` (agent-shaped), or [] when it is not set up or fails. */
+async function askLlm(job, ctx, fields) {
+  const kb = ctx.knowledge || {};
+  const known = [
+    ...Object.entries(ctx.bank || {}).slice(-40).map(([q, a]) => ({ q, a: typeof a === 'object' ? JSON.stringify(a) : String(a) })),
+    ...(kb.answers || []).filter((e) => e.answer !== undefined && e.answer !== '' && e.note).map((e) => ({ q: e.note, a: String(e.answer) })),
+  ];
+  try {
+    return await llmAnswers(ctx.settings, { profile: ctx.profile, about: [ctx.settings.profile?.summary, kb.about].filter(Boolean).join('\n'), known, settings: ctx.settings, job: ctx.job }, fields.map(publicField));
+  } catch (e) {
+    console.warn('LLM answers failed', e);
+    job.notes.push(`llm: ${e.message}`);
+    return [];
+  }
 }
 
 /**
@@ -417,7 +477,7 @@ async function fillForm(job, page, fix = null) {
   const s = await settings();
   const frame = { tabId: job.tabId, frameIds: [page.best.frameId] };
   const fields = page.fields;
-  const ctx = { settings: s, bank: (await chrome.storage.local.get('bank')).bank || {}, profile: await profileFor(job), job: jobFromLink(job.link) };
+  const ctx = await answerContext(job, s);
   const services = await api();
 
   await revealOptions(job, page);
@@ -425,7 +485,7 @@ async function fillForm(job, page, fix = null) {
   // Agent answers for the open questions only (facts come from Settings, the
   // profile and the bank), cached by question so later steps and re-fills reuse them.
   const ask = fields.filter((f) => !(f.label in job.answerCache) && needsAgent(f, ctx));
-  if (ask.length) {
+  if (ask.length && s.useAgent && s.apiToken) {
     const local = fields.length - ask.length;
     const t0 = Date.now();
     await status(`Asking the agent about ${ask.length} open questions (${local} answered locally)…`);
@@ -444,6 +504,17 @@ async function fillForm(job, page, fix = null) {
     } catch (e) {
       console.warn('agent answers failed', e);
       job.notes.push(`agent: ${e.message}`);
+    }
+  }
+  // What the agent left open (or no agent): the LLM in config.json.
+  const open = ask.filter((f) => !usable(job.answerCache[f.label]));
+  if (open.length && s.useLlm && s.llmApiKey) {
+    await status(`Asking the LLM about ${open.length} question${open.length > 1 ? 's' : ''}…`);
+    for (const a of await askLlm(job, ctx, open)) {
+      const f = open.find((x) => x.id === a.id);
+      if (!f) continue;
+      job.answerCache[f.label] = a;
+      if (reusableAnswer(f, a, ctx.job)) job.learned.push({ label: f.label, value: a.value, kind: 'llm', source: 'llm' });
     }
   }
   const answers = fields.map((f) => ({ ...(job.answerCache[f.label] || { kind: 'none' }), id: f.id }));
@@ -508,7 +579,10 @@ async function fillForm(job, page, fix = null) {
           if (err) plan.pending.push({ id, label: 'Resume', reason: err });
         }
       } catch (e) {
-        plan.pending.push({ id: empty[0], label: 'Resume', reason: `resume: ${e.message}` });
+        // the knowledge service is down: a form that requires a file stays pending; others go on without one
+        const required = empty.filter((id) => fields.find((f) => f.id === id)?.required);
+        if (required.length) plan.pending.push({ id: required[0], label: 'Resume', reason: `resume: ${e.message}` });
+        else job.notes.push(`resume not attached: ${e.message}`);
       }
     }
   }
@@ -542,7 +616,7 @@ async function fillForm(job, page, fix = null) {
 /** A chat questionnaire, question by question. Returns an outcome, or null when a regular form took over. */
 async function chat(job) {
   const s = await settings();
-  const ctx = { settings: s, bank: (await chrome.storage.local.get('bank')).bank || {}, profile: await profileFor(job), job: jobFromLink(job.link) };
+  const ctx = await answerContext(job, s);
   let lastQ = '';
   let repeats = 0;
   for (let i = 0; i < MAX_CHAT; i++) {
@@ -570,12 +644,19 @@ async function chat(job) {
     };
     let answers = [];
     if (needsAgent(field, ctx)) {
-      try {
-        answers = (await (await api()).answers(job.person, jobFromLink(job.link), [publicField(field)])).answers;
-        const a = answers.find((x) => x.id === field.id);
-        if (reusableAnswer(field, a, ctx.job)) job.learned.push({ label: field.label, value: a.value, kind: 'agent', source: 'agent' });
-      } catch (e) {
-        console.warn('agent answers failed', e);
+      if (s.useAgent && s.apiToken) {
+        try {
+          answers = (await (await api()).answers(job.person, jobFromLink(job.link), [publicField(field)])).answers;
+          const a = answers.find((x) => x.id === field.id);
+          if (reusableAnswer(field, a, ctx.job)) job.learned.push({ label: field.label, value: a.value, kind: 'agent', source: 'agent' });
+        } catch (e) {
+          console.warn('agent answers failed', e);
+        }
+      }
+      if (!usable(answers.find((x) => x.id === field.id)) && s.useLlm && s.llmApiKey) {
+        answers = await askLlm(job, ctx, [field]);
+        const a = answers[0];
+        if (reusableAnswer(field, a, ctx.job)) job.learned.push({ label: field.label, value: a.value, kind: 'llm', source: 'llm' });
       }
     }
     const plan = decide([field], answers, ctx);
@@ -619,9 +700,15 @@ async function queueExternal(job, url) {
   const l = job.link;
   const item = { url, source: 'research', source_detail: `from ${l.platform || 'board'}: ${l.url}`.slice(0, 300), skills: l.skills || [] };
   for (const k of ['title', 'company', 'location', 'remote', 'employment_type', 'salary', 'description', 'person_id', 'posted_at']) if (l[k]) item[k] = l[k];
+  const notQueued = { status: 'skipped', kind: 'external', detail: `applies on the employer's site (job-links offline, not queued): ${url}`.slice(0, 300) };
+  if (linksOffline()) return notQueued; // the link stays in the local history
   try {
     await (await api()).upsert([item]);
   } catch (e) {
+    if (unreachable(e)) {
+      markLinksDown(e);
+      return notQueued;
+    }
     return { status: 'pending', kind: 'queue_failed', detail: `could not queue the employer link ${url}: ${e.message}`.slice(0, 300) };
   }
   return { status: 'skipped', kind: 'external', detail: `applies on the employer's site: queued ${url}`.slice(0, 300) };
@@ -870,6 +957,11 @@ async function press(job, frameId, btn) {
   if (out.result === 'confirmed') return { done: { status: 'applied', detail: out.weak ? 'the form closed after submit (no thank-you text seen)' : null } };
   if (out.result === 'next_step') {
     if (++job.steps > MAX_STEPS) return { done: { status: 'pending', kind: 'too_many_steps', detail: `more than ${MAX_STEPS} pages` } };
+    // The same page again and again (a Submit that silently does nothing): give up now, next job.
+    const sig = after.map((o) => `${o?.url || ''}#${o?.signature || ''}`).join('|');
+    job.pageSeen = job.pageSeen || {};
+    job.pageSeen[sig] = (job.pageSeen[sig] || 0) + 1;
+    if (job.pageSeen[sig] >= 3) return { done: { status: 'pending', kind: 'stuck', detail: `"${btn.text}" kept showing the same page` } };
     job.inFlow = true;
     return { fix: null };
   }
@@ -929,12 +1021,16 @@ async function runJob(link, runCtx, { direct = false } = {}) {
 
   const reason = res.status === 'pending' ? pendingReason(res.kind, res.detail) : res.detail || null;
   const apiStatus = res.status === 'pending' ? 'failed' : res.status;
-  try {
-    if (direct) await (await api()).setStatus(link.id, apiStatus, reason);
-    else await (await api()).result(link.id, await clientId(), apiStatus, reason);
-  } catch (e) {
-    // 404: the link is gone; 409: the lease expired or the job is already closed.
-    if (!(e instanceof ApiError && (e.status === 404 || e.status === 409))) throw e;
+  // Recorded in job-links when it is up; a job found while it was down (link.offline) is only in the local history.
+  if (!link.offline && !linksOffline()) {
+    try {
+      if (direct) await (await api()).setStatus(link.id, apiStatus, reason);
+      else await (await api()).result(link.id, await clientId(), apiStatus, reason);
+    } catch (e) {
+      // 404: the link is gone; 409: the lease expired or the job is already closed; down: go on applying.
+      if (unreachable(e)) markLinksDown(e);
+      else if (!(e instanceof ApiError && (e.status === 404 || e.status === 409))) console.warn('result not recorded', e);
+    }
   }
   if (res.status === 'applied') {
     await learn(job, job.guesses);
@@ -954,6 +1050,8 @@ async function runJob(link, runCtx, { direct = false } = {}) {
     company: link.company || null,
     platform,
     url: job.url || link.url,
+    listed: link.url, // the job's own URL on the list (job.url can be the employer's page)
+    offline: link.offline || undefined, // not recorded in job-links
     status: res.status,
     kind: res.kind || null,
     detail: res.detail || null,
@@ -1105,7 +1203,9 @@ async function pageState(tab) {
     }
   }
   const st = await getState();
-  return { board: board ? board.label : page.running ? page.board : null, count, page: { ...page, status: st.current?.status || '' } };
+  const { hasConfig } = await loadFiles();
+  const problems = configProblems(await settings(), hasConfig);
+  return { board: board ? board.label : page.running ? page.board : null, count, problems, page: { ...page, status: st.current?.status || '' } };
 }
 
 async function pageStart(tab, limit, pattern = null) {
@@ -1158,13 +1258,23 @@ async function runPage(board) {
       for (const item of items) {
         if (!page.running || (page.limit && page.applied >= page.limit)) break;
         // into job-links only when it is this job's turn: jobs past the limit stay out of the queue
-        let link;
-        try {
-          link = (await services.upsert([{ ...item, source_detail: `panel on ${page.board}`, ...(s.person ? { person_id: s.person } : {}) }])).results?.[0]?.link;
-        } catch (e) {
-          await setPage({ message: `job-links: ${e.message}` });
-          page.running = false;
-          break;
+        let link = null;
+        if (!linksOffline()) {
+          try {
+            link = (await services.upsert([{ ...item, source_detail: `panel on ${page.board}`, ...(s.person ? { person_id: s.person } : {}) }])).results?.[0]?.link;
+            if (page.offline) await setPage({ offline: false, message: 'job-links is back: recording jobs again.' });
+          } catch (e) {
+            // down, slow, or refusing the token: keep applying, without recording
+            markLinksDown(e);
+          }
+        }
+        if (!link && linksOffline()) {
+          if (!page.offline) await setPage({ offline: true, message: 'job-links is not reachable: applying anyway, without recording jobs there (local history only).' });
+          if ((await doneLocally()).has(String(item.url).split('#')[0])) {
+            await setPage({ skipped: page.skipped + 1 });
+            continue;
+          }
+          link = { ...item, id: `local-${item.external_id || item.url}`, status: 'new', offline: true };
         }
         if (!link) continue;
         // done before (or left pending: Retry pending in the popup puts those back)
@@ -1174,6 +1284,8 @@ async function runPage(board) {
         }
         await setPage({ current: link.title || link.url });
         const res = await runJob(link, runCtx, { direct: true });
+        const why = res.status === 'pending' ? `pending (${res.kind}${res.detail ? `: ${String(res.detail).slice(0, 140)}` : ''})` : res.status;
+        await setPage({ last: `${(link.title || link.url).slice(0, 60)}: ${why}` });
         if (res.status === 'applied') await setPage({ applied: page.applied + 1 });
         else if (res.kind === 'external') await setPage({ queued: page.queued + 1 });
         else if (res.status === 'pending') await setPage({ pending: page.pending + 1 });
@@ -1338,6 +1450,9 @@ async function handle(msg, sender = {}) {
       }
       return pageState(tab);
     }
+    case 'openSettings':
+      await chrome.runtime.openOptionsPage();
+      return { ok: true };
     case 'pageStop':
       page.running = false;
       await setPage({ message: 'Stopping after the current job.' });
@@ -1349,7 +1464,7 @@ async function handle(msg, sender = {}) {
       } catch {
         /* shown as unreachable */
       }
-      return { state: await getState(), stats, paused: await paused() };
+      return { state: await getState(), stats, paused: await paused(), problems: configProblems(await settings(), (await loadFiles()).hasConfig) };
     }
     case 'start':
       await setState({ running: true, message: '', counts: { applied: 0, pending: 0, skipped: 0 } });
