@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Careers · Hooli · Backend Engineer</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+</head>
+<body>
+  <div data-page>
+  <h1>Backend Engineer — Apply</h1>
+  <form id="apply">
+    <div class="field"><label for="fullname">Your name *</label><input id="fullname" name="fullname" type="text" data-controlled></div>
+    <div class="field"><label for="mail">E-mail *</label><input id="mail" name="mail" type="email"></div>
+    <div class="field"><label for="tel">Mobile number (10 digits) *</label><input id="tel" name="tel" type="tel"></div>
+    <div class="field"><label for="cv">Upload CV *</label><input id="cv" name="cv" type="file"></div>
+    <div class="field"><span class="q" id="q-mode">Preferred work mode *</span>
+      <div data-name="mode" aria-labelledby="q-mode" aria-required="true" id="mode">
+        <span role="radio">Remote</span><span role="radio">Hybrid</span><span role="radio">On-site</span></div></div>
+    <div class="field"><span class="q" id="q-shift">Are you willing to work in rotational shifts? *</span>
+      <div data-name="shift" aria-labelledby="q-shift" aria-required="true" id="shift"><span role="radio">Yes</span><span role="radio">No</span></div></div>
+    <div class="field"><label for="start">Earliest start date *</label><input id="start" name="start" type="date"></div>
+    <div class="field"><label for="ctc">Expected annual CTC (INR) *</label><input id="ctc" name="ctc" type="number" min="0"></div>
+    <div class="field"><span class="q" id="q-about">Tell us about a system you built and are proud of *</span>
+      <div id="about" data-name="about" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="q-about" aria-required="true"></div></div>
+    <div class="field"><span id="q-consent">I agree that Hooli may store my data for future openings *</span>
+      <div id="consent" data-name="consent" aria-labelledby="q-consent" aria-required="true">Agree</div></div>
+    <button type="submit">Send application</button>
+  </form>
+  </div>
+  <script>
+    Kit.ariaRadios(document.getElementById('mode'));
+    Kit.ariaRadios(document.getElementById('shift'));
+    Kit.ariaCheckbox(document.getElementById('consent'));
+    const SITE = new URLSearchParams(location.search).get('site') || 'career';
+    Kit.bind(document.getElementById('apply'), SITE, '<h2>Thanks for your application!</h2><p>We have received your application and will review it soon.</p>');
+  </script>
+</body>
+</html>

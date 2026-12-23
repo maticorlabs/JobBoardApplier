@@ -23,7 +23,7 @@ export const DEFAULTS = {
   // Facts about you (config.json "profile")
   profile: {
     fullName: '', first: '', last: '', email: '', phone: '', location: '', years: 0, linkedin: '', website: '', summary: '',
-    currentCompany: '', currentTitle: '', lastWorkingDay: '', university: '', education: '', skills: '',
+    currentCompany: '', currentTitle: '', lastWorkingDay: '', university: '', education: '', skills: '', gender: '',
   },
   // Answers by data type when nothing else answers: short text, whole numbers, decimals; dates get today, yes/no "Yes"
   typeDefaults: { text: 'Python', integer: 1, decimal: 1 },

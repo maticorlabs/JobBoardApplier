@@ -1,5 +1,5 @@
 {
-  "_readme": "Copy to config.json (or run `npm run config` in JobBoardApplier to fill the tokens from EmailHelper/.env), then reload the extension in chrome://extensions. config.json is not committed. Keys starting with _ are ignored.",
+  "_readme": "Copy to config.json (or run `npm run config` in this project to fill the tokens from EmailHelper/.env), then reload the extension in chrome://extensions. config.json is not committed. Keys starting with _ are ignored.",
   "linksUrl": "http://127.0.0.1:7810",
   "linksToken": "",
   "agentUrl": "http://127.0.0.1:7800",
@@ -32,7 +32,8 @@
     "lastWorkingDay": "",
     "university": "",
     "education": "",
-    "skills": ""
+    "skills": "",
+    "gender": ""
   },
   "authorizedCountries": "India",
   "needsSponsorship": "no",

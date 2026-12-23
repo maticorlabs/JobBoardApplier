@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Job Application for Senior Data Engineer at Acme</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+</head>
+<body>
+  <div data-page>
+  <h1>Senior Data Engineer</h1>
+  <p class="job-desc">Acme · Bengaluru, India</p>
+  <form id="application_form" enctype="multipart/form-data">
+    <div id="main_fields">
+      <div class="field"><label for="first_name">First Name <span>*</span></label><input id="first_name" name="first_name" type="text" required data-controlled></div>
+      <div class="field"><label for="last_name">Last Name <span>*</span></label><input id="last_name" name="last_name" type="text" required data-controlled></div>
+      <div class="field"><label for="email">Email <span>*</span></label><input id="email" name="email" type="email" required data-controlled></div>
+      <div class="field"><label for="phone">Phone <span>*</span></label><input id="phone" name="phone" type="tel" required data-controlled></div>
+      <div class="field"><label for="resume">Resume/CV <span>*</span></label><input id="resume" name="resume" type="file" accept=".pdf,.doc,.docx" style="position:absolute;width:1px;height:1px;opacity:0"><button type="button" onclick="resume.click()">Attach</button></div>
+      <div class="field"><label for="cover_letter">Cover Letter</label><input id="cover_letter" name="cover_letter" type="file" style="position:absolute;width:1px;height:1px;opacity:0"><button type="button">Attach</button></div>
+    </div>
+    <div id="custom_fields">
+      <div class="field"><label for="q_linkedin">LinkedIn Profile</label><input id="q_linkedin" name="q_linkedin" type="text" data-controlled></div>
+      <div class="field"><label for="q_website">Website</label><input id="q_website" name="q_website" type="text"></div>
+      <div class="field"><label for="q_heard">How did you hear about this job? <span>*</span></label>
+        <select id="q_heard" name="q_heard" required><option value="">Please select</option><option>Company website</option><option>LinkedIn</option><option>Referral</option><option>Other</option></select></div>
+      <div class="field"><label for="q_why">Why do you want to work at Acme? <span>*</span></label><textarea id="q_why" name="q_why" required data-controlled></textarea></div>
+      <div class="field"><label for="q_auth">Are you legally authorized to work in India? <span>*</span></label>
+        <select id="q_auth" name="q_auth" required><option value="">--</option><option>Yes</option><option>No</option></select></div>
+      <div class="field"><label for="q_visa">Will you now or in the future require visa sponsorship? <span>*</span></label>
+        <select id="q_visa" name="q_visa" required><option value="">--</option><option>Yes</option><option>No</option></select></div>
+      <div class="field"><label for="q_salary">What are your salary expectations? <span>*</span></label><input id="q_salary" name="q_salary" type="text" required></div>
+    </div>
+    <div id="eeoc_fields">
+      <h3>Voluntary Self-Identification</h3>
+      <div class="field"><label for="gender">Gender</label><select id="gender" name="gender"><option value="">Please select</option><option>Male</option><option>Female</option><option>Decline To Self Identify</option></select></div>
+      <div class="field"><label for="race">Race</label><select id="race" name="race"><option value="">Please select</option><option>Asian</option><option>White</option><option>Decline To Self Identify</option></select></div>
+      <div class="field"><label for="veteran">Veteran Status <span>*</span></label><select id="veteran" name="veteran" required><option value="">Please select</option><option>I am a veteran</option><option>I am not a veteran</option><option>I don't wish to answer</option></select></div>
+    </div>
+    <div class="field"><label><input type="checkbox" name="privacy" value="yes" required> I have read and agree to the Privacy Policy <span>*</span></label></div>
+    <button id="submit_app" type="submit">Submit Application</button>
+  </form>
+  </div>
+  <script>
+    const SITE = new URLSearchParams(location.search).get('site') || 'greenhouse';
+    Kit.bind(document.getElementById('application_form'), SITE, '<h2>Thank you for applying.</h2><p>Your application has been received.</p>');
+  </script>
+</body>
+</html>

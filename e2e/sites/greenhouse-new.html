@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Job Application for Site Reliability Engineer at Pied Piper</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+  <style>.select__single-value{font-weight:600}.select{position:relative}</style>
+</head>
+<body>
+  <div data-page>
+  <h1>Site Reliability Engineer</h1>
+  <p class="job-desc">Pied Piper · Bengaluru, India</p>
+  <form id="application-form">
+    <div class="field"><label for="first_name" id="first_name-label">First Name<span aria-hidden="true">*</span></label><input id="first_name" name="first_name" aria-required="true" type="text" data-controlled></div>
+    <div class="field"><label for="last_name" id="last_name-label">Last Name<span aria-hidden="true">*</span></label><input id="last_name" name="last_name" aria-required="true" type="text" data-controlled></div>
+    <div class="field"><label for="email" id="email-label">Email<span aria-hidden="true">*</span></label><input id="email" name="email" aria-required="true" type="text" data-controlled></div>
+    <div class="field select"><label for="country" id="country-label">Country<span aria-hidden="true">*</span></label><input id="country" data-name="country" aria-labelledby="country-label" aria-required="true"></div>
+    <div class="field"><label for="phone" id="phone-label">Phone<span aria-hidden="true">*</span></label><input id="phone" name="phone" aria-required="true" type="tel" data-controlled></div>
+    <div class="field"><label for="resume" id="resume-label">Resume/CV<span aria-hidden="true">*</span></label><input id="resume" name="resume" type="file" class="visually-hidden" style="position:absolute;opacity:0;width:1px"></div>
+    <div class="field select"><label for="question_auth" id="question_auth-label">Are you legally authorized to work in the country where this job is located?<span aria-hidden="true">*</span></label><input id="question_auth" data-name="question_auth" aria-labelledby="question_auth-label" aria-required="true"></div>
+    <div class="field select"><label for="question_spons" id="question_spons-label">Will you now or in the future require sponsorship?<span aria-hidden="true">*</span></label><input id="question_spons" data-name="question_spons" aria-labelledby="question_spons-label" aria-required="true"></div>
+    <div class="field select"><label for="question_heard" id="question_heard-label">How did you hear about us?<span aria-hidden="true">*</span></label><input id="question_heard" data-name="question_heard" aria-labelledby="question_heard-label" aria-required="true"></div>
+    <div class="field select"><label for="question_yrs" id="question_yrs-label">Years of experience<span aria-hidden="true">*</span></label><input id="question_yrs" data-name="question_yrs" aria-labelledby="question_yrs-label" aria-required="true"></div>
+    <div class="field select"><label for="gender" id="gender-label">Gender</label><input id="gender" data-name="gender" aria-labelledby="gender-label"></div>
+    <button type="submit" class="btn btn--pill">Submit application</button>
+  </form>
+  </div>
+  <script>
+    const COUNTRIES = ['Afghanistan', 'Australia', 'Canada', 'Germany', 'India', 'Singapore', 'United Kingdom', 'United States'];
+    Kit.select(document.getElementById('country'), COUNTRIES);
+    Kit.select(document.getElementById('question_auth'), ['Yes', 'No']);
+    Kit.select(document.getElementById('question_spons'), ['Yes', 'No']);
+    Kit.select(document.getElementById('question_heard'), ['Glassdoor', 'Indeed', 'LinkedIn', 'Company website', 'Referral', 'Other']);
+    Kit.select(document.getElementById('question_yrs'), ['0-2', '3-5', '6-9', '10+']);
+    Kit.select(document.getElementById('gender'), ['Man', 'Woman', 'Non-binary', 'I prefer not to answer']);
+    const SITE = new URLSearchParams(location.search).get('site') || 'greenhouse-new';
+    Kit.bind(document.getElementById('application-form'), SITE, '<h2>Thank you for applying!</h2><p>Your application has been submitted.</p>');
+  </script>
+</body>
+</html>

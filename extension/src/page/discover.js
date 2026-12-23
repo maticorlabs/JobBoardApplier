@@ -39,6 +39,7 @@ export async function discoverFields(inFlow = false) {
   };
   const cleanLabel = (s) =>
     norm(String(s || '').replace(/\(required\)/gi, '').replace(/[*\u2731\u2217\uff0a]/g, ''))
+      .replace(/([^\s])Required$/, '$1') // "Current CTCRequired": a screen-reader "Required" glued on (Teamtailor)
       .replace(/\s*:\s*$/, '')
       .slice(0, 300);
   const SEARCH_RE = /\bsearch\b|keyword/i;
@@ -352,7 +353,7 @@ export async function discoverFields(inFlow = false) {
         field._multiple = !!el.multiple;
         field._opts = [...el.options]
           .map((o, index) => ({ label: norm(o.label || o.textContent), value: o.value, index, disabled: o.disabled }))
-          .filter((o) => o.value !== '' && !(o.disabled && o.index === 0) && !/^(select|choose|please select|--)/i.test(o.label));
+          .filter((o) => o.value !== '' && !(o.disabled && o.index === 0) && !/^(select|choose|please select|--|-+ ?none ?-+$)/i.test(o.label));
         field.options = field._opts.map((o) => o.label);
       }
       if (c.kind === 'file') {
@@ -473,7 +474,7 @@ export async function discoverFields(inFlow = false) {
     }
     // What the page already holds (LinkedIn pre-fills e-mail, phone, name, city and
     // answers given on earlier applications): kept as it is unless the site rejects it.
-    const PLACEHOLDER = /^(select|choose|please select|select an option|--|—)\b/i;
+    const PLACEHOLDER = /^(select|choose|please select|select an option|--|—)\b|^-+ ?none ?-+$|^none$/i;
     for (const f of fields) {
       const els = [...container.querySelectorAll(`[${MARK}="${f.id}"]`)];
       const el = els[0];
@@ -554,9 +555,11 @@ export async function discoverFields(inFlow = false) {
       if (notApplication(form, fields)) continue;
       if (!best || fields.length > best.fields.length) best = { container: form, kind: 'generic', fields };
     }
-    if (!best || best.fields.length === 0) {
+    if (!best || best.fields.length < 3) {
+      // no form, or only a small one (a "share by e-mail" box) while the application's
+      // fields sit outside any <form> (Teamtailor): the page's fields win when there are clearly more
       const fields = await collect(document.body);
-      if (fields.length >= 1) best = { container: document.body, kind: 'body', fields };
+      if (fields.length >= 1 && (!best || best.fields.length === 0 || fields.length >= best.fields.length + 3)) best = { container: document.body, kind: 'body', fields };
     }
     if (best) {
       best.appLike = appLikeGeneric(best.fields, best.container);
@@ -701,6 +704,8 @@ export function markSubmitButton() {
         visible(b) &&
         !b.disabled &&
         b.getAttribute('aria-disabled') !== 'true' &&
+        // closing, cancelling or going back is never the form's Submit / Next
+        !/^(close|cancel|dismiss|back|previous|go back|discard|no thanks|not now)\b|\bclose (modal|dialog|window)\b/i.test(textOf(b) + ' ' + (b.getAttribute('aria-label') || '')) &&
         !(scope === document && (b.closest(CHROME) || /^(save|saved|apply|easy apply)\b/i.test(textOf(b)) || /\bsave\b.*\bjob\b|\bunsave\b/i.test(b.getAttribute('aria-label') || ''))),
     );
     const label = (b) => [textOf(b), norm(b.getAttribute('aria-label'))].filter(Boolean);

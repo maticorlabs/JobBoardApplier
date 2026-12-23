@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Lead AI Engineer | Netrolynx AI | LinkedIn</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+</head>
+<body>
+  <nav><input type="search" name="keywords" placeholder="Search jobs" aria-label="Search by title, skill, or company"></nav>
+  <h1>Lead AI Engineer</h1>
+  <p>Netrolynx AI · Bengaluru, Karnataka, India · 2 days ago · 80 applicants</p>
+  <button class="jobs-apply-button" id="ea" type="button"><span>Easy Apply</span></button>
+  <button type="button">Save</button>
+  <div class="job-desc"><h2>About the job</h2><p>We build AI products. Apply now to join a fast growing team. Our hiring process takes 3 weeks.</p></div>
+  <script>
+    const SITE = new URLSearchParams(location.search).get('site') || 'linkedin';
+    const answers = {};
+    const steps = [
+      { html: `<h3>Contact info</h3>
+          <div class="field"><label for="em-sel">Email address</label><select id="em-sel" name="email" required><option value="">Select an option</option><option>asha.rao@example.com</option></select></div>
+          <div class="field"><label for="cc">Phone country code</label><select id="cc" name="cc" required><option value="">Select an option</option><option>India (+91)</option><option>United States (+1)</option></select></div>
+          <div class="field"><label for="mob">Mobile phone number</label><input id="mob" name="mobile" type="text" required data-controlled></div>`,
+        next: 'Continue to next step', label: 'Next' },
+      { html: `<h3>Resume</h3><p>Be sure to include an updated resume</p>
+          <div class="field"><label for="up">Upload resume</label><input id="up" name="resume" type="file" accept=".pdf,.docx" required style="opacity:0;position:absolute"></div>`,
+        next: 'Continue to next step', label: 'Next' },
+      { html: `<h3>Additional Questions</h3>
+          <div class="field"><label for="pyyrs">How many years of work experience do you have with Python?</label><input id="pyyrs" name="pyyrs" type="text" required></div>
+          <fieldset class="field"><legend>Are you comfortable commuting to this job's location?<span>*</span></legend>
+            <label><input type="radio" name="commute" value="Yes" required> Yes</label><label><input type="radio" name="commute" value="No"> No</label></fieldset>
+          <div class="field"><label for="eng">What is your level of proficiency in English?</label><select id="eng" name="english" required><option value="">Select an option</option><option>None</option><option>Conversational</option><option>Professional</option><option>Native or bilingual</option></select></div>`,
+        next: 'Review your application', label: 'Review' },
+      { html: `<h3>Review your application</h3><p>The employer will also receive a copy of your profile.</p>
+          <label><input type="checkbox" name="follow" checked> Follow Netrolynx AI to stay up to date with their page.</label>`,
+        next: 'Submit application', label: 'Submit application' },
+    ];
+    let i = 0;
+    let modal = null;
+    function render(errors = {}) {
+      modal.innerHTML = `<h2 id="ea-title">Apply to Netrolynx AI</h2><form id="ea-form">${steps[i].html}</form>
+        <footer><button type="button" aria-label="Back">Back</button> <button type="button" id="nx" aria-label="${steps[i].next}">${steps[i].label}</button></footer>`;
+      Kit.controlled(modal);
+      Kit.showErrors(modal, errors);
+      nx.onclick = async () => {
+        const form = document.getElementById('ea-form');
+        for (const el of form.querySelectorAll('input, select')) {
+          if (el.type === 'radio' && !el.checked) continue;
+          if (el.type === 'file') answers[el.name] = el.files[0] ? el.files[0].name : '';
+          else if (el.type === 'checkbox') answers[el.name] = el.checked ? 'yes' : '';
+          else answers[el.name] = el.value;
+        }
+        const missing = {};
+        for (const el of form.querySelectorAll('[required]')) if (!answers[el.name]) missing[el.name] = 'Please enter a valid answer';
+        if (Object.keys(missing).length) return render(missing);
+        if (i < steps.length - 1) { i++; return render(); }
+        const r = await (await fetch('/submit/' + SITE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(answers) })).json();
+        if (!r.ok) return render(r.errors);
+        modal.innerHTML = '<h2>Application sent</h2><p>Your application was sent to Netrolynx AI!</p><button type="button" onclick="this.parentElement.remove()">Done</button>';
+      };
+    }
+    ea.onclick = () => {
+      if (modal) return;
+      modal = document.createElement('div');
+      modal.className = 'modal jobs-easy-apply-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-labelledby', 'ea-title');
+      document.body.append(modal);
+      render();
+    };
+  </script>
+</body>
+</html>

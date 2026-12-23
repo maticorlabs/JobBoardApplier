@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Job Application for Staff Engineer at Initech</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+  <style>.select{position:relative}.select__single-value{font-weight:600}
+  .rb input{position:absolute;opacity:0;width:1px;height:1px}.rb label{display:inline-block;padding:6px 14px;border:1px solid #888;border-radius:14px;margin-right:6px;cursor:pointer}
+  .rb input:checked+label{background:#0a66c2;color:#fff}</style>
+</head>
+<body>
+  <div data-page>
+  <h1>Staff Engineer</h1>
+  <p class="job-desc">Initech · Bengaluru, India</p>
+  <form id="application-form">
+    <div class="field"><label for="first_name">First Name*</label><input id="first_name" name="first_name" required data-controlled></div>
+    <div class="field"><label for="email">Email*</label><input id="email" name="email" type="email" required data-controlled></div>
+    <div class="field"><label for="device">Phone Device Type*</label><select id="device" name="device" required><option value="">Select One</option><option>Home</option><option>Mobile</option><option>Work</option></select></div>
+    <div class="field"><label for="phone">Phone Number*</label><input id="phone" name="phone" type="tel" required data-controlled></div>
+    <div class="field"><label for="resume">Resume/CV*</label><input id="resume" name="resume" type="file" required></div>
+    <div class="field select"><label for="country" id="country-label">Country*</label><input id="country" data-name="country" aria-labelledby="country-label" aria-required="true"></div>
+    <div class="field select"><label for="q_auth" id="q_auth-label">Are you legally authorized to work in the country in which you are applying?*</label><input id="q_auth" data-name="q_auth" aria-labelledby="q_auth-label" aria-required="true"></div>
+    <div class="field select"><label for="q_former" id="q_former-label">Do you currently or have you previously worked for Initech in the past?*</label><input id="q_former" data-name="q_former" aria-labelledby="q_former-label" aria-required="true"></div>
+    <fieldset class="field rb"><legend>Are you comfortable commuting to this job's location?*</legend>
+      <input type="radio" id="commute-0" name="commute" value="Yes" required><label for="commute-0">Yes</label>
+      <input type="radio" id="commute-1" name="commute" value="No"><label for="commute-1">No</label>
+    </fieldset>
+    <button type="submit" class="btn">Submit application</button>
+  </form>
+  </div>
+  <script>
+    Kit.select(document.getElementById('country'), ['Afghanistan', 'Australia', 'Canada', 'Germany', 'India', 'United Kingdom', 'United States'], { trusted: true });
+    Kit.select(document.getElementById('q_auth'), ['Yes', 'No'], { trusted: true });
+    Kit.select(document.getElementById('q_former'), ['Yes', 'No'], { trusted: true });
+    Kit.trustedRadios('commute');
+    Kit.bind(document.getElementById('application-form'), 'strict', '<h2>Thank you for applying!</h2>');
+  </script>
+</body>
+</html>

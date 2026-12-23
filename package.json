@@ -3,10 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "node scripts/sync.mjs",
-    "sync:check": "node scripts/sync.mjs --check",
-    "e2e": "node ../JobApplier/e2e/run.mjs --ext ./extension",
     "config": "node scripts/make-config.mjs",
-    "test": "node --test ../JobApplier/tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "e2e": "node e2e/run.mjs",
+    "e2e:page": "node e2e/page-run.mjs",
+    "e2e:offline": "node e2e/page-run.mjs --links-down"
+  },
+  "version": "3.1.0",
+  "description": "Applies to jobs on LinkedIn, Indeed, Glassdoor, Naukri, Wellfound and remote boards in your signed-in browser",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright": "^1.64.1"
   }
 }

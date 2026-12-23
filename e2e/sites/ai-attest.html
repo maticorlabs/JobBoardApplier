@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Apply - Tyrell Corp</title><link rel="stylesheet" href="kit.css"><script src="kit.js"></script></head>
+<body><div data-page><h1>Research Engineer</h1><form id="f">
+<div class="field"><label for="n">Full name *</label><input id="n" name="name" type="text" required></div>
+<div class="field"><label for="e">Email *</label><input id="e" name="email" type="email" required></div>
+<div class="field"><label for="r">Resume *</label><input id="r" name="resume" type="file" required></div>
+<div class="field"><label><input type="checkbox" name="ai" required> I confirm that I did not use AI tools to write any part of this application *</label></div>
+<button type="submit">Submit</button></form></div>
+<script>Kit.bind(document.getElementById('f'), 'ai-attest', '<h2>Thank you for applying</h2>');</script></body></html>

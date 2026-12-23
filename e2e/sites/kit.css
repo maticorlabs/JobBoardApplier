@@ -1,0 +1,18 @@
+body { font: 14px/1.5 system-ui, sans-serif; max-width: 760px; margin: 24px auto; padding: 0 16px; color: #1b1b1f; }
+.field { margin: 14px 0; }
+label, .q { display: block; font-weight: 600; margin-bottom: 4px; }
+input[type=text], input[type=email], input[type=tel], input[type=number], input[type=url], input[type=date], select, textarea, [contenteditable] { width: 100%; padding: 6px 8px; border: 1px solid #bbb; border-radius: 4px; box-sizing: border-box; font: inherit; }
+[contenteditable] { min-height: 60px; }
+.error { color: #c00; font-size: 12px; }
+[aria-invalid="true"] { outline: 2px solid #c00; }
+.kit-listbox { list-style: none; margin: 0; padding: 0; border: 1px solid #888; background: #fff; position: absolute; z-index: 10; min-width: 200px; }
+.kit-listbox li { padding: 4px 8px; cursor: pointer; }
+.kit-listbox li:hover { background: #def; }
+[role=radio], [role=checkbox] { display: inline-block; border: 1px solid #888; padding: 4px 10px; margin-right: 6px; cursor: pointer; border-radius: 12px; }
+[role=radio][aria-checked=true], [role=checkbox][aria-checked=true] { background: #2a6fdb; color: #fff; }
+button { padding: 6px 14px; font: inherit; cursor: pointer; }
+.modal { position: fixed; inset: 40px; background: #fff; border: 1px solid #888; padding: 16px; overflow: auto; box-shadow: 0 4px 24px #0004; }
+.drawer { position: fixed; right: 0; top: 0; bottom: 0; width: 380px; background: #fafafa; border-left: 1px solid #888; padding: 12px; overflow: auto; }
+.botMsg { background: #eef; padding: 6px 10px; margin: 6px 0; border-radius: 8px; }
+.userMsg { background: #efe; padding: 6px 10px; margin: 6px 0 6px 40px; border-radius: 8px; }
+.job-desc { color: #444; }

@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Apply - Vandelay Industries - DevOps Engineer</title><link rel="stylesheet" href="kit.css"><script src="kit.js"></script></head>
+<body><div data-page><h1>DevOps Engineer</h1><form id="f">
+<div class="field"><label for="fn">First name *</label><input id="fn" name="first" type="text" required></div>
+<div class="field"><label for="ln">Last name *</label><input id="ln" name="last" type="text" required></div>
+<div class="field"><label for="em">Email *</label><input id="em" name="email" type="email" required></div>
+<div class="field"><label for="res">Resume *</label><input id="res" name="resume" type="file" required></div>
+<div class="field"><label for="office">Which office would you prefer? *</label><select id="office" name="office" required><option value="">Choose…</option><option>Bengaluru</option><option>Hyderabad</option><option>Pune</option></select></div>
+<fieldset class="field"><legend>Which cloud platforms have you used? *</legend>
+<label><input type="checkbox" name="cloud" value="AWS"> AWS</label><label><input type="checkbox" name="cloud" value="GCP"> GCP</label><label><input type="checkbox" name="cloud" value="Azure"> Azure</label></fieldset>
+<div class="field"><label for="k8s">How many years of experience do you have with Kubernetes? *</label><input id="k8s" name="k8s" type="number" required></div>
+<fieldset class="field"><legend>Are you willing to work night shifts? *</legend><label><input type="radio" name="night" value="Yes" required> Yes</label><label><input type="radio" name="night" value="No"> No</label></fieldset>
+<div class="field"><label for="ref">Referred by (employee name) *</label><input id="ref" name="ref" type="text" required></div>
+<div class="field"><label for="cert">Describe your most recent certification *</label><textarea id="cert" name="cert" required></textarea></div>
+<div class="field"><label for="gender">Gender *</label><select id="gender" name="gender" required><option value="">Select</option><option>Male</option><option>Female</option><option>Prefer not to say</option></select></div>
+<button type="submit">Apply</button></form></div>
+<script>Kit.bind(document.getElementById('f'), new URLSearchParams(location.search).get('site') || 'guessy', '<h2>Application received</h2><p>Thank you for your interest in Vandelay.</p>');</script></body></html>

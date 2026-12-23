@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Careers - Aperture Science - Test Engineer</title><link rel="stylesheet" href="kit.css"><script src="kit.js"></script>
+<style>#cookies{position:fixed;left:0;right:0;bottom:0;background:#222;color:#fff;padding:16px;z-index:99}</style></head>
+<body>
+<div id="cookies" role="dialog" aria-label="Cookie consent" aria-modal="true">
+  <p>We use cookies to improve your experience.</p>
+  <label><input type="checkbox" name="perf" checked> Performance cookies</label>
+  <label><input type="checkbox" name="ads"> Advertising cookies</label>
+  <button type="button" onclick="cookies.remove()">Accept all</button> <button type="button" onclick="cookies.remove()">Reject all</button>
+</div>
+<h1>Test Engineer</h1><p class="job-desc">Loading the application…</p>
+<div id="root" data-page></div>
+<script>
+  setTimeout(() => {
+    root.innerHTML = `<form id="f">
+      <div class="field"><label for="fn">First name *</label><input id="fn" name="first" type="text" required data-controlled></div>
+      <div class="field"><label for="ln">Last name *</label><input id="ln" name="last" type="text" required data-controlled></div>
+      <div class="field"><label for="em">Email *</label><input id="em" name="email" type="email" required></div>
+      <div class="field"><label for="ph">Phone *</label><input id="ph" name="phone" type="tel" required></div>
+      <div class="field"><label for="cv">Resume *</label><input id="cv" name="resume" type="file" required></div>
+      <div class="field"><label for="why">Why Aperture? *</label><textarea id="why" name="why" required></textarea></div>
+      <button type="submit">Submit</button></form>`;
+    Kit.bind(document.getElementById('f'), 'slow', '<h2>Thank you for your application!</h2>');
+  }, 3500);
+</script></body></html>

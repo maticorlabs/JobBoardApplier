@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Jobs for you | Mock portal</title><link rel="stylesheet" href="kit.css"></head>
+<!-- A portal's job list (recommendations / search results), two pages with a
+     "Next" link: the panel's page run applies through it. -->
+<body>
+  <h1>Top job picks for you</h1>
+  <ul id="list"></ul>
+  <nav class="pagination" id="nav"></nav>
+  <script>
+    const page = Number(new URLSearchParams(location.search).get('page') || 1);
+    const JOBS = {
+      1: [
+        ['linkedin-job.html?site=pl-1', 'Backend Engineer', 'Initech'],
+        ['linkedin-external.html?job=pl-ext', 'Data Engineer', 'Globex'],
+      ],
+      2: [
+        ['linkedin-job.html?site=pl-2', 'Platform Engineer', 'Hooli'],
+        ['linkedin-job.html?site=pl-4', 'SRE', 'Umbrella'],
+      ],
+    };
+    document.getElementById('list').innerHTML = (JOBS[page] || [])
+      .map(([href, title, company]) => `<li class="job-card"><a href="/sites/${href}">${title}</a><div>${company} · Remote</div></li>`)
+      .join('');
+    if (page === 1) document.getElementById('nav').innerHTML = '<a rel="next" href="/sites/board-list.html?page=2" aria-label="Next page">Next</a>';
+  </script>
+</body>
+</html>

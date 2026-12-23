@@ -383,7 +383,7 @@ export function reusableAnswer(field, answer, job = {}) {
 }
 
 
-const PLACEHOLDER_OPT_RE = /^(select|choose|please select|--|—|pick|no options?|no results?( found)?|loading|searching|type to search|start typing|begin typing)\b/i;
+const PLACEHOLDER_OPT_RE = /^(-+ ?none ?-+$|select|choose|please select|--|—|pick|no options?|no results?( found)?|loading|searching|type to search|start typing|begin typing)\b/i;
 
 /** Option texts worth choosing from (no "Select…", "No options", "Loading…"). */
 export function realOptionTexts(texts) {

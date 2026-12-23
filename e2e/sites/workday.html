@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Careers at Umbrella - Workday</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+</head>
+<body>
+  <h2 data-automation-id="jobPostingHeader">Principal Software Engineer</h2>
+  <div id="app" data-page></div>
+  <script>
+    const SITE = new URLSearchParams(location.search).get('site') || 'workday';
+    const answers = {};
+    const steps = [
+      { title: 'My Information', html: `
+        <div class="field"><label id="l-how">How Did You Hear About Us?*</label><button id="how" data-name="how" aria-labelledby="l-how" aria-required="true"></button></div>
+        <div class="field"><label id="l-country">Country*</label><button id="country" data-name="country" aria-labelledby="l-country" aria-required="true"></button></div>
+        <div class="field"><label for="first">Given Name(s)*</label><input id="first" name="first" type="text" aria-required="true" data-controlled></div>
+        <div class="field"><label for="last">Family Name*</label><input id="last" name="last" type="text" aria-required="true" data-controlled></div>
+        <div class="field"><label for="mail">Email Address*</label><input id="mail" name="mail" type="text" aria-required="true"></div>
+        <div class="field"><label for="ph">Phone Number*</label><input id="ph" name="phone" type="text" aria-required="true"></div>`,
+        init: () => { Kit.listbox(how, ['Job Board', 'LinkedIn', 'Employee Referral', 'Company Website']); Kit.listbox(country, ['India', 'United States of America', 'Germany']); },
+        button: 'Save and Continue' },
+      { title: 'Application Questions', html: `
+        <div class="field"><label id="l-auth">Are you legally authorized to work in the country in which this role is located?*</label><button id="auth" data-name="auth" aria-labelledby="l-auth" aria-required="true"></button></div>
+        <div class="field"><label id="l-spons">Will you now or in the future require sponsorship for employment visa status?*</label><button id="spons" data-name="spons" aria-labelledby="l-spons" aria-required="true"></button></div>
+        <div class="field"><label id="l-notice">What is your notice period?*</label><button id="notice" data-name="notice" aria-labelledby="l-notice" aria-required="true"></button></div>
+        <div class="field"><label for="motivation">Tell us why you are interested in this role.*</label><textarea id="motivation" name="motivation" aria-required="true"></textarea></div>`,
+        init: () => { Kit.listbox(auth, ['Yes', 'No']); Kit.listbox(spons, ['Yes', 'No']); Kit.listbox(notice, ['Immediate', '15 days', '30 days', '60 days', '90 days']); },
+        button: 'Next' },
+      { title: 'Voluntary Disclosures', html: `
+        <div class="field"><label id="l-gender">Gender</label><button id="gender" data-name="gender" aria-labelledby="l-gender"></button></div>
+        <div class="field"><label id="l-eth">Ethnicity*</label><button id="eth" data-name="eth" aria-labelledby="l-eth" aria-required="true"></button></div>
+        <div class="field"><span id="l-terms">Yes, I have read and consent to the terms and conditions*</span> <div id="terms" data-name="terms" aria-labelledby="l-terms" aria-required="true">I consent</div></div>`,
+        init: () => { Kit.listbox(gender, ['Male', 'Female', 'I do not wish to answer']); Kit.listbox(eth, ['Asian', 'White', 'I do not wish to answer']); Kit.ariaCheckbox(terms); },
+        button: 'Next' },
+      { title: 'Review', html: '<p>Review your application, then submit.</p>', button: 'Submit' },
+    ];
+    let i = 0;
+    function render(errors = {}) {
+      const s = steps[i];
+      app.innerHTML = `<h3>${s.title}</h3><div id="stepform">${s.html}</div><button id="go" type="button" data-automation-id="bottom-navigation-next-button">${s.button}</button>`;
+      s.init?.();
+      Kit.controlled(app);
+      Kit.showErrors(app, errors);
+      go.onclick = async () => {
+        Object.assign(answers, Kit.customValues(app));
+        for (const el of app.querySelectorAll('input, textarea')) if (el.name) answers[el.name] = el.value;
+        const missing = {};
+        for (const el of app.querySelectorAll('[aria-required="true"]')) {
+          const name = el.name || el.dataset.name;
+          if (!answers[name]) missing[name] = 'Error: The field is required and must have a value.';
+        }
+        if (Object.keys(missing).length) return render(missing);
+        if (i < steps.length - 1) { i++; return render(); }
+        const r = await (await fetch('/submit/' + SITE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(answers) })).json();
+        if (!r.ok) return render(r.errors);
+        app.innerHTML = '<h2>Application Submitted</h2><p>Thank you for applying. Your application has been submitted.</p>';
+      };
+    }
+    render();
+  </script>
+</body>
+</html>

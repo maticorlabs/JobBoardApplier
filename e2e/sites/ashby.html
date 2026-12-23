@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Initech · Staff ML Engineer</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+  <style>.yesno button[aria-pressed=true]{background:#2a6fdb;color:#fff}</style>
+</head>
+<body>
+  <div data-page>
+  <h1>Staff ML Engineer</h1>
+  <div class="ashby-application-form-container">
+    <form class="ashby-application-form">
+      <div class="ashby-application-form-field-entry" data-field-path="_systemfield_name">
+        <label class="ashby-application-form-question-title _required" for="name">Name</label>
+        <input id="name" name="name" type="text" data-controlled>
+      </div>
+      <div class="ashby-application-form-field-entry" data-field-path="_systemfield_email">
+        <label class="ashby-application-form-question-title _required" for="em">Email</label>
+        <input id="em" name="email" type="email">
+      </div>
+      <div class="ashby-application-form-field-entry" data-field-path="_systemfield_resume">
+        <label class="ashby-application-form-question-title _required" for="cv">Resume</label>
+        <input id="cv" name="resume" type="file" style="display:none">
+        <button type="button" onclick="cv.click()">Upload File</button>
+      </div>
+      <div class="ashby-application-form-field-entry" data-field-path="location">
+        <label class="ashby-application-form-question-title _required" for="loc">Location</label>
+        <input id="loc" name="location" type="text" placeholder="Start typing…">
+      </div>
+      <div class="ashby-application-form-field-entry" data-field-path="relocate">
+        <label class="ashby-application-form-question-title _required">Are you open to relocating to Bengaluru?</label>
+        <div class="yesno"><button type="button">Yes</button><button type="button">No</button></div>
+        <input type="checkbox" name="relocate" style="display:none">
+      </div>
+      <div class="ashby-application-form-field-entry" data-field-path="python_years">
+        <label class="ashby-application-form-question-title _required" for="py">How many years of experience do you have with Python?</label>
+        <input id="py" name="python_years" type="number" min="0" max="40">
+      </div>
+      <button type="submit">Submit Application</button>
+    </form>
+  </div>
+  </div>
+  <script>
+    const SITE = new URLSearchParams(location.search).get('site') || 'ashby';
+    Kit.combo(document.getElementById('loc'), ['Bengaluru, Karnataka, India', 'Bengaluru Rural, India', 'Berlin, Germany', 'Boston, MA, USA']);
+    for (const b of document.querySelectorAll('.yesno button')) {
+      b.addEventListener('click', () => {
+        for (const x of document.querySelectorAll('.yesno button')) x.setAttribute('aria-pressed', String(x === b));
+        document.querySelector('[name=relocate]').checked = b.textContent === 'Yes';
+        document.querySelector('[name=relocate]').dataset.answer = b.textContent;
+      });
+    }
+    const form = document.querySelector('form');
+    Kit.controlled(form);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ans = document.querySelector('[name=relocate]').dataset.answer || '';
+      const fd = new FormData(form);
+      fd.set('relocate', ans);
+      fd.set('location', document.getElementById('loc').dataset.value || '');
+      const r = await (await fetch('/submit/' + SITE, { method: 'POST', body: fd })).json();
+      if (!r.ok) return Kit.showErrors(form, r.errors);
+      document.querySelector('[data-page]').innerHTML = '<h2>Your application was successfully submitted.</h2>';
+    });
+  </script>
+</body>
+</html>

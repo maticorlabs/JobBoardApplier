@@ -54,7 +54,7 @@ export const KINDS = [
   ['first_name', /first name|given name|forename/i],
   ['last_name', /last name|surname|family name/i],
   ['full_name', /^(your |full |legal |candidate )?name\b|full name|legal name/i],
-  ['experience_years', /years? of (\w+ ){0,3}experience|how many years|experience (in|with) .+ years|\byoe\b|total experience|years (have you|with|in|working)/i],
+  ['experience_years', /^(relevant |total |overall |professional |work |it )?experience\b(?! (letter|certificate))|years? of (\w+ ){0,3}experience|how many years|experience (in|with) .+ years|\byoe\b|total experience|years (have you|with|in|working)/i],
   ['preference', /\b(willing|able to|comfortable|open to|okay with|ok with|available (to|for|on)|can you|do you have (reliable|a reliable|access)|commut|travel|shift|weekends?|overtime|on-?site|in[- ]office|hybrid|remote|background (check|screen)|drug (test|screen)|reference check|\bcomply\b)/i],
   ['url', /\burl\b|linkedin|website|portfolio|github|gitlab|personal (site|page)|blog|link to/i],
 ];

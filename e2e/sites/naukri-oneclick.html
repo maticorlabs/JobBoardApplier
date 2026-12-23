@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Senior Backend Developer - Freshworks - Naukri.com</title><link rel="stylesheet" href="kit.css"></head>
+<body><h1>Senior Backend Developer</h1><p>Freshworks · 6-10 Yrs · Chennai</p>
+<div id="actions"><button id="apply-button" type="button">Apply</button> <button type="button">Save</button></div>
+<div class="job-desc"><p>Build backend services in Go and Python.</p></div>
+<script>
+  document.getElementById('apply-button').onclick = async () => {
+    await fetch('/submit/naukri-oneclick', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ applied: 'yes' }) });
+    setTimeout(() => { actions.innerHTML = '<span class="applied">Applied</span><p>You have successfully applied to this job.</p>'; }, 600);
+  };
+</script></body></html>

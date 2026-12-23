@@ -1,2 +1,5 @@
 node_modules/
 extension/config.json
+e2e/.profile*/
+e2e/report*.json
+e2e/screens/

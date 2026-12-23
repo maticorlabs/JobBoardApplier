@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Principal Data Engineer - Atlassian - Naukri.com</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+</head>
+<body>
+  <h1>Principal Data Engineer</h1>
+  <p>Atlassian · 12-17 Yrs · Bengaluru</p>
+  <button id="apply-button" class="apply-button" type="button">Apply</button>
+  <div class="job-desc"><p>Job description: build data platforms at scale.</p></div>
+  <script>
+    const SITE = new URLSearchParams(location.search).get('site') || 'naukri';
+    const QUESTIONS = [
+      { key: 'ctc', q: 'What is your current CTC (in lacs)?', type: 'text' },
+      { key: 'location_ok', q: 'Are you comfortable working from our Bengaluru office?', type: 'radio', options: ['Yes', 'No'] },
+      { key: 'notice', q: 'What is your notice period?', type: 'radio', options: ['15 Days or less', '1 Month', '2 Months', '3 Months'] },
+      { key: 'exp', q: 'How many years of total experience do you have?', type: 'text' },
+    ];
+    const answers = {};
+    let i = 0;
+    let drawer = null;
+    function ask() {
+      const body = drawer.querySelector('.chatbot_MessageContainer');
+      const q = QUESTIONS[i];
+      const m = document.createElement('div');
+      m.className = 'botMsg msg';
+      m.textContent = q.q;
+      body.append(m);
+      const input = drawer.querySelector('.chatbot_InputContainer');
+      if (q.type === 'radio') {
+        input.innerHTML = q.options.map((o, k) => `<div class="ssrc__radio-btn-container"><input type="radio" id="r${k}" name="chip" value="${o}"><label for="r${k}">${o}</label></div>`).join('') + '<button type="button" class="sendMsg">Save</button>';
+      } else {
+        input.innerHTML = '<div class="textArea" contenteditable="true" data-placeholder="Type message here..."></div><button type="button" class="sendMsg">Save</button>';
+      }
+      input.querySelector('.sendMsg').onclick = send;
+    }
+    async function send() {
+      const q = QUESTIONS[i];
+      const input = drawer.querySelector('.chatbot_InputContainer');
+      const v = q.type === 'radio' ? input.querySelector('input:checked')?.value : input.querySelector('.textArea').innerText.trim();
+      if (!v) return;
+      if (q.key === 'exp' && !/^\d+(\.\d+)?$/.test(v)) {
+        const m = document.createElement('div');
+        m.className = 'botMsg msg';
+        m.textContent = 'Please enter a number. ' + q.q;
+        drawer.querySelector('.chatbot_MessageContainer').append(m);
+        return;
+      }
+      answers[q.key] = v;
+      const u = document.createElement('div');
+      u.className = 'userMsg';
+      u.textContent = v;
+      drawer.querySelector('.chatbot_MessageContainer').append(u);
+      i++;
+      if (i < QUESTIONS.length) return setTimeout(ask, 400);
+      await fetch('/submit/' + SITE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(answers) });
+      drawer.remove();
+      document.getElementById('apply-button').outerHTML = '<div class="applied-status">Applied</div><p>Thank you for your responses. You have successfully applied to this job.</p>';
+    }
+    document.getElementById('apply-button').onclick = () => {
+      drawer = document.createElement('div');
+      drawer.className = 'drawer chatbot_DrawerContentWrapper';
+      drawer.innerHTML = '<div class="chatbot_Header">Kindly answer the recruiter\'s questions to apply</div><div class="chatbot_MessageContainer"></div><div class="chatbot_InputContainer"></div>';
+      document.body.append(drawer);
+      setTimeout(ask, 500);
+    };
+  </script>
+</body>
+</html>

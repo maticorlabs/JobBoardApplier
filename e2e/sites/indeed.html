@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Apply to Data Analyst | Indeed Apply</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+</head>
+<body>
+  <div id="app" data-page></div>
+  <script>
+    const SITE = new URLSearchParams(location.search).get('site') || 'indeed';
+    const answers = {};
+    const pages = [
+      { h: 'Add your contact information', html: `
+          <div class="field"><label for="fn">First name</label><input id="fn" name="fn" type="text" required data-controlled></div>
+          <div class="field"><label for="ln">Last name</label><input id="ln" name="ln" type="text" required data-controlled></div>
+          <div class="field"><label for="ph">Phone number</label><input id="ph" name="phone" type="tel" required></div>
+          <div class="field"><label for="ct">City, State</label><input id="ct" name="city" type="text"></div>`, btn: 'Continue' },
+      { h: 'Add a resume for the employer', html: `<div class="field"><label for="rs">Upload a resume</label><input id="rs" name="resume" type="file" required></div>`, btn: 'Continue' },
+      { h: 'Answer these questions from the employer', html: `
+          <fieldset class="field" id="q1"><legend>Will you be able to reliably commute or relocate to Bengaluru, Karnataka for this job?<span>*</span></legend>
+            <label><input type="radio" name="commute" value="yes" required> Yes, I can make the commute</label>
+            <label><input type="radio" name="commute" value="relocate"> Yes, I am planning to relocate</label>
+            <label><input type="radio" name="commute" value="no"> No</label></fieldset>
+          <div class="field"><label for="sql">How many years of SQL experience do you have?*</label><input id="sql" name="sql_years" type="number" required></div>
+          <div class="field"><label for="start">What is the earliest start date you can offer?*</label><input id="start" name="start" type="date" required></div>`, btn: 'Continue' },
+      { h: 'Please review your application', html: '<p>You will not be able to make changes after you submit your application.</p>', btn: 'Submit your application' },
+    ];
+    let i = 0;
+    function render(errors = {}) {
+      const p = pages[i];
+      app.innerHTML = `<h1>${p.h}</h1><form id="f">${p.html}<button type="button" id="go">${p.btn}</button></form>`;
+      Kit.controlled(app);
+      Kit.showErrors(app, errors);
+      go.onclick = async () => {
+        const f = document.getElementById('f');
+        for (const el of f.querySelectorAll('input')) {
+          if (el.type === 'radio' && !el.checked) continue;
+          answers[el.name] = el.type === 'file' ? (el.files[0]?.name || '') : el.value;
+        }
+        const missing = {};
+        for (const el of f.querySelectorAll('[required]')) if (!answers[el.name]) missing[el.name] = 'Answer this question.';
+        if (Object.keys(missing).length) return render(missing);
+        if (i < pages.length - 1) { i++; return render(); }
+        await fetch('/submit/' + SITE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(answers) });
+        app.innerHTML = '<h1>Your application has been submitted!</h1><p>You will get an email confirmation.</p>';
+      };
+    }
+    render();
+  </script>
+</body>
+</html>

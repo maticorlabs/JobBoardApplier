@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Member of Technical Staff | ASTRM Intelligence Labs | LinkedIn</title>
+  <link rel="stylesheet" href="kit.css">
+  <style>
+    .modal { position: fixed; inset: 40px 15%; background: #fff; border: 1px solid #ccc; border-radius: 8px; padding: 16px; overflow: auto; }
+    .rb { position: relative; display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+    .rb input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+    .rb label { display: inline-block; width: 18px; height: 18px; border: 2px solid #555; border-radius: 50%; cursor: pointer; }
+    .rb input:checked + label { background: #0a66c2; }
+    .err { color: #c00; }
+    .card { border: 1px solid #ddd; border-radius: 6px; padding: 6px; margin: 4px 0; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <!--
+    LinkedIn Easy Apply as seen on 7 Nov 2026 (English UI), five pages:
+    1 contact (pre-filled selects and phone), 2 resume (saved resumes as hidden
+    radios, the newest checked, "Upload resume"), 3 "Mark job as a top choice"
+    (optional, must stay unticked), 4 questions: radios whose aria-label is the
+    question, an empty <label for>, the option text in a <p> beside it and no
+    value; errors are a bare <p>, 5 review → "Submit application".
+  -->
+  <h1>Member of Technical Staff: Platforms Architect</h1>
+  <p class="job-desc">ASTRM Intelligence Labs · Bengaluru, Karnataka, India · On-site</p>
+  <button type="button" id="easy" aria-label="Easy Apply to this job"><svg id="inbug-fill-medium" width="16" height="16"></svg><span>Easy Apply</span></button>
+  <div id="m" role="dialog" aria-modal="true" class="modal" hidden></div>
+  <script>
+    const PAGES = 5;
+    let page = 1;
+    const state = { email: 'asha.rao@example.com', code: 'India (+91)', phone: '+91 98765 43210', resume: 0, top: false, q: {} };
+    const QUESTIONS = [
+      ['q1', 'Will you be onsite at ASTRM HQ in Bangalore for the role?'],
+      ['q2', 'Will you take the opportunity to travel to different parts of the country for the role?'],
+    ];
+    const m = document.getElementById('m');
+    const radios = (id, q) => `<div><p>${q}*</p><fieldset role="radiogroup" aria-describedby="error-message-${id}">
+      ${['Yes', 'No'].map((o, i) => `<div><div class="rb"><input id="${id}-${i}" type="radio" name="radio-group-${id}" aria-label="${q}" ${state.q[id] === o ? 'checked' : ''}><label for="${id}-${i}"></label></div><div><p>${o}</p></div></div>`).join('')}
+      </fieldset><div id="err-${id}"></div></div>`;
+    function render(errors = false) {
+      let body = '';
+      if (page === 1) {
+        body = `<h3>Contact info</h3>
+          <label for="em">Email address*</label><select id="em" required><option value=""></option><option ${state.email === 'asha.rao@example.com' ? 'selected' : ''}>asha.rao@example.com</option><option>asha@hotmail.com</option></select>
+          <label for="cc">Phone country code*</label><select id="cc" required><option value=""></option><option>Andorra (+376)</option><option>United Arab Emirates (+971)</option><option selected>India (+91)</option></select>
+          <label for="ph">Mobile phone number*</label><input id="ph" type="tel" required value="${state.phone}">`;
+      } else if (page === 2) {
+        body = `<h3>Resume*</h3><p>Select or upload a resume in DOC, DOCX, or PDF format that is less than 2MB</p>
+          ${['Asha_Rao_Resume_PYTHON.pdf', 'Asha_Rao_Resume.docx', 'Asha_Rao_Resume_RUST.pdf'].map((f, i) => `<div class="card"><span>${f}</span><div class="rb"><input id="rs-${i}" type="radio" name="radio-group-resume" aria-label="${f}" ${state.resume === i ? 'checked' : ''}><label for="rs-${i}"></label></div></div>`).join('')}
+          <button type="button">Upload resume</button>`;
+      } else if (page === 3) {
+        body = `<h3>Mark this job as a top choice (Optional)</h3><p>Applicants who let hirers know when a job is their top choice are 43% more likely to hear back.</p>
+          <label><input id="top" type="checkbox" ${state.top ? 'checked' : ''}> Mark job as a top choice</label><p>You can mark 3 more jobs as top choice this month.</p>`;
+      } else if (page === 4) {
+        body = `<h3>Additional Questions</h3>${QUESTIONS.map(([id, q]) => radios(id, q)).join('')}`;
+      } else if (page === 5) {
+        body = `<h3>Review your application</h3><p>Email: ${state.email}</p><p>Phone: ${state.phone}</p><p>Resume: #${state.resume + 1}</p>`;
+      }
+      const next = page === PAGES ? 'Submit application' : page === PAGES - 1 ? 'Review' : 'Next';
+      m.innerHTML = `<button type="button" aria-label="Dismiss" id="x">×</button><h2>Apply to ASTRM Intelligence Labs</h2><p>${page}/${PAGES} pages</p>${body}
+        <div>${page > 1 ? '<button type="button" id="back">Back</button>' : ''}<button type="button" id="next">${next}</button></div>`;
+      if (errors && page === 4) for (const [id] of QUESTIONS) if (!state.q[id]) document.getElementById(`err-${id}`).innerHTML = '<p class="err">This field is required</p>';
+      document.getElementById('x').onclick = () => (m.hidden = true);
+      if (document.getElementById('back')) document.getElementById('back').onclick = () => (save(), page--, render());
+      document.getElementById('next').onclick = go;
+    }
+    function save() {
+      if (page === 1) {
+        state.email = document.getElementById('em').value;
+        state.phone = document.getElementById('ph').value;
+      } else if (page === 2) {
+        state.resume = [...document.querySelectorAll('input[name="radio-group-resume"]')].findIndex((r) => r.checked);
+      } else if (page === 3) {
+        state.top = document.getElementById('top').checked;
+      } else if (page === 4) {
+        for (const [id] of QUESTIONS) {
+          const i = [...document.querySelectorAll(`input[name="radio-group-${id}"]`)].findIndex((r) => r.checked);
+          if (i >= 0) state.q[id] = ['Yes', 'No'][i];
+        }
+      }
+    }
+    async function go() {
+      save();
+      if (page === 1 && (!state.email || !state.phone)) return render(true);
+      if (page === 4 && QUESTIONS.some(([id]) => !state.q[id])) return render(true);
+      if (page < PAGES) {
+        page++;
+        return render();
+      }
+      const r = await fetch('/submit/linkedin-2026', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: state.email, phone: state.phone, resume: String(state.resume), top: String(state.top), q1: state.q.q1, q2: state.q.q2 }) });
+      if (r.ok) m.innerHTML = '<h2>Your application was sent to ASTRM Intelligence Labs!</h2><button type="button" id="done">Done</button>';
+    }
+    document.getElementById('easy').onclick = () => {
+      m.hidden = false;
+      render();
+    };
+  </script>
+</body>
+</html>

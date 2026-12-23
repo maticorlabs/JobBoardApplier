@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Backend Engineer | Globex | LinkedIn</title><link rel="stylesheet" href="kit.css"></head>
+<body><nav><input type="search" aria-label="Search by title, skill, or company"></nav>
+<h1>Backend Engineer</h1><p>Globex · Bengaluru · 1 week ago · Over 100 applicants</p>
+<button class="jobs-apply-button" id="ap" type="button" role="link"><span>Apply</span></button>
+<div class="job-desc"><h2>About the job</h2><p>Build services.</p></div>
+<script>
+  document.getElementById('ap').onclick = () => {
+    const d = document.createElement('div');
+    d.className = 'modal';
+    d.setAttribute('role', 'dialog');
+    d.innerHTML = '<h2>Share your profile?</h2><p>You are leaving LinkedIn to apply on the company website.</p><button type="button" id="no">Not now</button> <button type="button" id="go">Continue</button>';
+    document.body.append(d);
+    d.querySelector('#go').onclick = () => { window.open('http://localhost:18930/sites/lever.html?site=linkedin-external', '_blank'); d.remove(); };
+    d.querySelector('#no').onclick = () => d.remove();
+  };
+</script></body></html>

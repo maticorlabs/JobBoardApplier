@@ -12,15 +12,18 @@ its own:
    board's public feed, and adds the jobs it finds to your EmailHelper
    **job-links** queue. Again every few hours (Settings).
 2. **Applies inside the portal.** LinkedIn Easy Apply, Indeed / Glassdoor
-   apply, Naukri apply and its chat questionnaire, with the same engine as
-   the Career Site Applier: your profile, your answers, the agent for open
-   questions, the resume the knowledge service picks, real clicks for widgets
-   that ignore scripted events.
+   apply, Naukri apply and its chat questionnaire: your profile and answers
+   from `config.json` and `knowledge.json`, defaults by field type, real
+   clicks for widgets that ignore scripted events.
 3. **Hands off employer links.** A job whose Apply button leads to the
    employer's own site (and every job on a listing site) is not applied on
-   here: the employer link goes into the queue, where the **Career Site
-   Applier** (`../JobApplier`) picks it up, and this job is recorded as
+   here: the employer link goes into the EmailHelper job-links queue (for a
+   career-site applier to pick up), and this job is recorded as
    `skipped: external`.
+
+This project stands alone: its only outside dependency is the EmailHelper
+API (job-links, and optionally the agent and knowledge service), and it keeps
+applying when that API is down.
 
 ## Use it on the portal
 
@@ -136,26 +139,18 @@ portal (40 by default), the pause between jobs and the "limit reached"
 detection reduce, but do not remove, that risk. Remotive asks for few feed
 requests a day: it is read once per search run.
 
-## The engine is shared
-
-`extension/` holds a copy of `../JobApplier/extension` except
-`manifest.json`, `src/mode.js` (`MODE = 'boards'`) and `config.json`. After changing the
-engine there:
-
-```bash
-npm run sync          # copy it here
-npm run sync:check    # exit 1 when this copy is out of date
-```
-
-then reload both extensions in `chrome://extensions`.
-
 ## Test
 
 ```bash
-npm test              # unit tests (JobApplier/tests)
-npm run e2e           # this extension against the mock portals (JobApplier's e2e harness)
-npm run e2e -- --no-agent   # the same with the agent refusing every request
+npm install           # once: Playwright for the end-to-end runs (uses Microsoft Edge)
+npm test              # unit tests (tests/)
+npm run e2e           # this extension against the mock portals in e2e/
+npm run e2e:page      # the panel: "Apply to 2 jobs" on a mock job list
+npm run e2e:offline   # the same with job-links down: still applies, records nothing
 ```
+
+The end-to-end runs use mock services and never read `extension/config.json`,
+so they never touch your real queue.
 
 Scenarios: LinkedIn Easy Apply, Naukri form / one-click / chatbot, Indeed,
 Glassdoor, LinkedIn job that applies on the company site (the link must be

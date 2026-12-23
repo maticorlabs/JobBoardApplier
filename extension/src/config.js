@@ -63,7 +63,7 @@ export async function loadSettings() {
 /** What is missing for a full run, as short messages (empty = ready). */
 export function configProblems(s, hasConfig) {
   const out = [];
-  if (!hasConfig) out.push('extension/config.json is missing: run "npm run config" in JobBoardApplier, then reload the extension');
+  if (!hasConfig) out.push('extension/config.json is missing: run "npm run config" in this project, then reload the extension');
   if (!s.linksToken) out.push('linksToken is empty in config.json (the job-links queue will refuse requests)');
   if (s.useAgent && !s.apiToken) out.push('useAgent is on but apiToken is empty in config.json');
   if (s.useLlm && !s.llmApiKey) out.push('useLlm is on but llmApiKey is empty in config.json');

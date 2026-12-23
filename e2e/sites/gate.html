@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Remote Backend Engineer III at Monzo - Jobfinder</title><link rel="stylesheet" href="kit.css"></head>
+<body>
+  <h1>Backend Engineer III</h1>
+  <p class="job-desc">Monzo · Remote · Posted 2 days ago</p>
+  <p>We are looking for a backend engineer to build our core banking platform.</p>
+  <form class="jh-search" action="/sites/gate.html"><input type="search" name="search_keywords" placeholder="Search jobs…"><button type="submit">Search</button></form>
+  <button type="button" id="apply" class="btn">Apply Now</button>
+  <div id="gate" role="dialog" aria-modal="true" style="display:none">
+    <p>More than just a job search. With your free account you get job alerts.</p>
+    <h2>One quick step before you apply</h2>
+    <p>Sign in to continue. Sign in or create a free account to continue to the employer's application.</p>
+    <form id="signup"><label for="ge">Email</label><input id="ge" name="email" type="email"><button type="submit">Continue</button></form>
+    <button type="button">Continue with Google</button>
+  </div>
+  <form id="newsletter"><label for="nl">Get the best remote jobs weekly</label><input id="nl" name="emailAddress" type="email"><button type="submit">Subscribe</button></form>
+  <script src="kit.js"></script>
+  <script>
+    document.getElementById('apply').addEventListener('click', () => (document.getElementById('gate').style.display = 'block'));
+    for (const f of document.querySelectorAll('#signup, #newsletter')) Kit.bind(f, 'gate', '<p>Thanks!</p>');
+  </script>
+</body>
+</html>

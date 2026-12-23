@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Globex - Platform Engineer</title>
+  <link rel="stylesheet" href="kit.css">
+  <script src="kit.js"></script>
+</head>
+<body>
+  <div data-page>
+  <h2>Platform Engineer</h2>
+  <form class="application-form" action="/apply" enctype="multipart/form-data">
+    <h4>Submit your application</h4>
+    <ul>
+      <li class="application-question"><label><div class="application-label">Resume/CV<span class="required">✱</span></div>
+        <div class="application-field"><input type="file" name="resume" required></div></label></li>
+      <li class="application-question"><label><div class="application-label">Full name<span class="required">✱</span></div>
+        <div class="application-field"><input type="text" name="name" required data-controlled></div></label></li>
+      <li class="application-question"><label><div class="application-label">Email<span class="required">✱</span></div>
+        <div class="application-field"><input type="email" name="email" required></div></label></li>
+      <li class="application-question"><label><div class="application-label">Phone<span class="required">✱</span></div>
+        <div class="application-field"><input type="text" name="phone" required></div></label></li>
+      <li class="application-question"><label><div class="application-label">Current company</div>
+        <div class="application-field"><input type="text" name="org"></div></label></li>
+      <li class="application-question"><label><div class="application-label">LinkedIn URL</div>
+        <div class="application-field"><input type="text" name="urls[LinkedIn]"></div></label></li>
+    </ul>
+    <div class="application-question">
+      <div class="application-label">Are you comfortable commuting to our Bengaluru office three days a week?<span class="required">✱</span></div>
+      <ul><li><label><input type="radio" name="cards[commute]" value="Yes" required> Yes</label></li><li><label><input type="radio" name="cards[commute]" value="No"> No</label></li></ul>
+    </div>
+    <div class="application-question">
+      <div class="application-label">Which of these have you used in production?<span class="required">✱</span></div>
+      <ul>
+        <li><label><input type="checkbox" name="cards[stack]" value="Kubernetes"> Kubernetes</label></li>
+        <li><label><input type="checkbox" name="cards[stack]" value="Terraform"> Terraform</label></li>
+        <li><label><input type="checkbox" name="cards[stack]" value="None of the above"> None of the above</label></li>
+      </ul>
+    </div>
+    <div class="application-question"><label><div class="application-label">Additional information</div>
+      <textarea name="comments"></textarea></label></div>
+    <button type="submit" data-qa="btn-submit">Submit application</button>
+  </form>
+  </div>
+  <script>
+    const SITE = new URLSearchParams(location.search).get('site') || 'lever';
+    Kit.bind(document.querySelector('form'), SITE, '<h3>Application submitted!</h3><p>Thanks — we will be in touch.</p>');
+  </script>
+</body>
+</html>

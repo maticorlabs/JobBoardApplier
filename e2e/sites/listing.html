@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Senior Backend Engineer at Hooli - Remote job board</title><link rel="stylesheet" href="kit.css"><script src="kit.js"></script></head>
+<!-- A listing site (Jobgether style): the employer's apply link is in the body's data-offer JSON.
+     It also has a newsletter form that must never be filled. -->
+<body data-offer='{"applyUrl":"http://localhost:18930/sites/classic.html?site=listing-target&utm_source=board","isEasyApply":false}'>
+  <h1>Senior Backend Engineer</h1>
+  <p class="job-desc">Hooli · Remote · Posted today</p>
+  <p>Work on search infrastructure.</p>
+  <button type="button" class="btn">Apply</button>
+  <form id="newsletter"><label for="nl">Get remote jobs weekly</label><input id="nl" name="emailAddress" type="email"><button type="submit">Subscribe</button></form>
+  <script>Kit.bind(document.getElementById('newsletter'), 'listing', '<p>Subscribed!</p>');</script>
+</body>
+</html>
